@@ -1,0 +1,24 @@
+/* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
+/* If you are missing that file, acquire a complete release at teeworlds.com.                */
+#ifndef GAME_CLIENT_COMPONENTS_MENUS_START_H
+#define GAME_CLIENT_COMPONENTS_MENUS_START_H
+
+#include <engine/graphics.h>
+
+#include <game/client/component.h>
+#include <game/client/ui_rect.h>
+
+class CMenusStart : public CComponentInterfaces
+{
+public:
+	void RenderStartMenu(CUIRect MainView);
+
+private:
+	bool CheckHotKey(int Key) const;
+	void EnsureButtonTextures();
+	IGraphics::CTextureHandle m_aButtonTextures[4];
+	IGraphics::CTextureHandle m_BgTexture;
+	bool m_ButtonTexturesLoaded = false;
+};
+
+#endif
