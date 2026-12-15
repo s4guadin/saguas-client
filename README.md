@@ -1,3 +1,11 @@
+# Saguas Client
+
+Cliente DDNet personalizado com identidade própria, aba Saguas (input, selo, Twitch, KoG, proporção de tela), Discord Rich Presence e loja Teedata integrada. Detalhes em [SAGUAS.md](SAGUAS.md).
+
+Base: DDNet 20.2.1 (`176fc2f`). Licença GPLv3.
+
+---
+
 [![DDraceNetwork](https://ddnet.org/ddnet-small.png)](https://ddnet.org)
 
 [![Build status](https://github.com/ddnet/ddnet/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ddnet/ddnet/actions/workflows/build.yml?branch=master)
