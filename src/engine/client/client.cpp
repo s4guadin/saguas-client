@@ -5171,6 +5171,28 @@ int main(int argc, const char **argv)
 	// init client's interfaces
 	pClient->InitInterfaces();
 
+	// migrate from the shared DDNet config once, then keep a separate file so that
+	// other DDNet-based clients cannot overwrite the Saguas settings
+	if(!pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_SAVE) && pStorage->FileExists("settings_ddnet.cfg", IStorage::TYPE_SAVE))
+	{
+		IOHANDLE Source = pStorage->OpenFile("settings_ddnet.cfg", IOFLAG_READ, IStorage::TYPE_SAVE);
+		if(Source != nullptr)
+		{
+			IOHANDLE Destination = pStorage->OpenFile(CONFIG_FILE, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+			if(Destination != nullptr)
+			{
+				char aBuffer[4096];
+				unsigned Read;
+				while((Read = io_read(Source, aBuffer, sizeof(aBuffer))) > 0)
+				{
+					io_write(Destination, aBuffer, Read);
+				}
+				io_close(Destination);
+			}
+			io_close(Source);
+		}
+	}
+
 	// execute config file
 	if(pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_ALL))
 	{
