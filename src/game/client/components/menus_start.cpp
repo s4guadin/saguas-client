@@ -62,10 +62,13 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	}
 
 	// render logo
+	const float LogoAspect = 840.0f / 334.0f;
+	const float LogoHeight = 150.0f;
+	const float LogoWidth = LogoHeight * LogoAspect;
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
-	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 210, 24, 420, 120);
+	IGraphics::CQuadItem QuadItem(MainView.w / 2 - LogoWidth / 2.0f, 18, LogoWidth, LogoHeight);
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
 
@@ -87,7 +90,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	const float CardAspect = 1024.0f / 331.0f;
 	const float FixedStack = 25.0f + 40.0f + 10.0f + 4.0f * 5.0f;
-	const float CardHeight = std::clamp((MainView.h - 144.0f - 8.0f - FixedStack) / 5.0f, 48.0f, 97.0f);
+	const float CardHeight = std::clamp((MainView.h - 168.0f - 8.0f - FixedStack) / 5.0f, 48.0f, 97.0f);
 	const float CardWidth = CardHeight * CardAspect;
 
 	auto CardRect = [CardWidth](const CUIRect &Source) {
