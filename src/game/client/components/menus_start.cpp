@@ -32,6 +32,7 @@ void CMenusStart::EnsureButtonTextures()
 	m_aButtonTextures[1] = Graphics()->LoadTexture("saguas_menu_demos.png", IStorage::TYPE_ALL);
 	m_aButtonTextures[2] = Graphics()->LoadTexture("saguas_menu_editor.png", IStorage::TYPE_ALL);
 	m_aButtonTextures[3] = Graphics()->LoadTexture("saguas_menu_settings.png", IStorage::TYPE_ALL);
+	m_aButtonTextures[4] = Graphics()->LoadTexture("saguas_menu_server.png", IStorage::TYPE_ALL);
 	m_BgTexture = Graphics()->LoadTexture("saguas_menu_bg.png", IStorage::TYPE_ALL);
 	m_ButtonTexturesLoaded = true;
 }
@@ -85,8 +86,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	const float VMargin = MainView.w / 2 - 150.0f;
 
 	const float CardAspect = 1024.0f / 331.0f;
-	const float FixedStack = 25.0f + 40.0f + 10.0f + 40.0f + 4.0f * 5.0f;
-	const float CardHeight = std::clamp((MainView.h - 144.0f - 8.0f - FixedStack) / 4.0f, 48.0f, 97.0f);
+	const float FixedStack = 25.0f + 40.0f + 10.0f + 4.0f * 5.0f;
+	const float CardHeight = std::clamp((MainView.h - 144.0f - 8.0f - FixedStack) / 5.0f, 48.0f, 97.0f);
 	const float CardWidth = CardHeight * CardAspect;
 
 	auto CardRect = [CardWidth](const CUIRect &Source) {
@@ -163,43 +164,46 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(CardHeight, &Menu, &Button);
 	CUIRect SettingsCard = CardRect(Button);
 	static CButtonContainer s_SettingsButton;
-	const bool SettingsClicked = GameClient()->m_Menus.DoButton_Menu(&s_SettingsButton, "", 0, &SettingsCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
+	const bool SettingsClicked = GameClient()->m_Menus.DoButton_Menu(&s_SettingsButton, "", 0, &SettingsCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
 	DrawButtonArt(m_aButtonTextures[3], SettingsCard);
 	if(SettingsClicked || CheckHotKey(KEY_S))
 		NewPage = CMenus::PAGE_SETTINGS;
 
 	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
-	Menu.HSplitBottom(40.0f, &Menu, &Button);
+	Menu.HSplitBottom(CardHeight, &Menu, &Button);
+	CUIRect ServerCard = CardRect(Button);
 	static CButtonContainer s_LocalServerButton;
 
-	const char *pLocalServerImage = g_Config.m_ClShowStartMenuImages ? "local_server" : nullptr;
 	const bool LocalServerRunning = GameClient()->m_LocalServer.IsServerRunning();
 	if(LocalServerRunning)
 	{
-		// Split in the middle of the label area, the image is rendered on the right
 		CUIRect JoinButton, StopButton;
-		const float ImageWidth = pLocalServerImage == nullptr ? 0.0f : Button.h * CMenus::BUTTON_IMAGE_WIDTH_FACTOR;
-		Button.VSplitLeft((Button.w - ImageWidth) / 2.0f, &JoinButton, &StopButton);
+		ServerCard.VSplitMid(&JoinButton, &StopButton, 5.0f);
 		if(GameClient()->m_Menus.DoButton_Menu(&s_LocalServerButton, Localize("Join"), 0, &JoinButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L, Rounding, 0.5f, ColorRGBA(0.0f, 1.0f, 0.0f, 0.25f)) || CheckHotKey(KEY_J))
 		{
 			GameClient()->m_LocalServer.Connect();
 		}
 		static CButtonContainer s_StopServerButton;
-		if(GameClient()->m_Menus.DoButton_Menu(&s_StopServerButton, Localize("Stop server"), 0, &StopButton, BUTTONFLAG_LEFT, pLocalServerImage, IGraphics::CORNER_R, Rounding, 0.5f, ColorRGBA(1.0f, 0.0f, 0.0f, 0.25f), &s_LocalServerButton) || CheckHotKey(KEY_R))
+		if(GameClient()->m_Menus.DoButton_Menu(&s_StopServerButton, Localize("Stop server"), 0, &StopButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R, Rounding, 0.5f, ColorRGBA(1.0f, 0.0f, 0.0f, 0.25f), &s_LocalServerButton) || CheckHotKey(KEY_R))
 		{
 			GameClient()->m_LocalServer.KillServer();
 		}
 	}
-	else if(GameClient()->m_Menus.DoButton_Menu(&s_LocalServerButton, Localize("Run server"), 0, &Button, BUTTONFLAG_LEFT, pLocalServerImage, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)) || CheckHotKey(KEY_R))
+	else
 	{
-		GameClient()->m_LocalServer.RunServer({});
+		const bool ServerClicked = GameClient()->m_Menus.DoButton_Menu(&s_LocalServerButton, "", 0, &ServerCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+		DrawButtonArt(m_aButtonTextures[4], ServerCard);
+		if(ServerClicked || CheckHotKey(KEY_R))
+		{
+			GameClient()->m_LocalServer.RunServer({});
+		}
 	}
 
 	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
 	Menu.HSplitBottom(CardHeight, &Menu, &Button);
 	CUIRect EditorCard = CardRect(Button);
 	static CButtonContainer s_MapEditorButton;
-	const bool EditorClicked = GameClient()->m_Menus.DoButton_Menu(&s_MapEditorButton, "", 0, &EditorCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, GameClient()->Editor()->HasUnsavedData() ? ColorRGBA(0.0f, 1.0f, 0.0f, 0.25f) : ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
+	const bool EditorClicked = GameClient()->m_Menus.DoButton_Menu(&s_MapEditorButton, "", 0, &EditorCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
 	DrawButtonArt(m_aButtonTextures[2], EditorCard);
 	if(EditorClicked || CheckHotKey(KEY_E))
 	{
@@ -211,7 +215,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(CardHeight, &Menu, &Button);
 	CUIRect DemosCard = CardRect(Button);
 	static CButtonContainer s_DemoButton;
-	const bool DemosClicked = GameClient()->m_Menus.DoButton_Menu(&s_DemoButton, "", 0, &DemosCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
+	const bool DemosClicked = GameClient()->m_Menus.DoButton_Menu(&s_DemoButton, "", 0, &DemosCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
 	DrawButtonArt(m_aButtonTextures[1], DemosCard);
 	if(DemosClicked || CheckHotKey(KEY_D))
 	{
@@ -222,7 +226,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(CardHeight, &Menu, &Button);
 	CUIRect PlayCard = CardRect(Button);
 	static CButtonContainer s_PlayButton;
-	const bool PlayClicked = GameClient()->m_Menus.DoButton_Menu(&s_PlayButton, "", 0, &PlayCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
+	const bool PlayClicked = GameClient()->m_Menus.DoButton_Menu(&s_PlayButton, "", 0, &PlayCard, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
 	DrawButtonArt(m_aButtonTextures[0], PlayCard);
 	if(PlayClicked || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
 	{

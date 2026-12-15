@@ -16,7 +16,7 @@ public:
 private:
 	bool CheckHotKey(int Key) const;
 	void EnsureButtonTextures();
-	IGraphics::CTextureHandle m_aButtonTextures[4];
+	IGraphics::CTextureHandle m_aButtonTextures[5];
 	IGraphics::CTextureHandle m_BgTexture;
 	bool m_ButtonTexturesLoaded = false;
 };
