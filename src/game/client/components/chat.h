@@ -168,8 +168,6 @@ public:
 	bool IsActive() const { return m_Mode != MODE_NONE; }
 	int AddLine(int ClientId, int Team, const char *pLine, const std::optional<ColorRGBA> &CustomColor = std::nullopt, const char *pCustomName = nullptr);
 	int AddTwitchLine(const char *pLine);
-	void SetLineTranslated(int LineId, const char *pOriginal, const char *pTranslated);
-	const char *GetLineText(int LineId) const;
 	void EnableMode(int Team);
 	void DisableMode();
 	void RegisterCommand(const char *pName, const char *pParams, const char *pHelpText);
@@ -215,6 +213,5 @@ public:
 	//
 	// It uses team or public chat depending on m_Mode.
 	void SendChatQueued(const char *pLine);
-	void SendTranslatedChatQueued(int Team, const char *pLine);
 };
 #endif

@@ -72,7 +72,6 @@
 #include "components/spectator.h"
 #include "components/statboard.h"
 #include "components/touch_controls.h"
-#include "components/translate.h"
 #include "components/voting.h"
 
 #include <memory>
@@ -159,7 +158,6 @@ public:
 	CInfoMessages m_InfoMessages;
 	CCamera m_Camera;
 	CChat m_Chat;
-	CTranslate m_Translate;
 	CCensor m_Censor;
 	CMotd m_Motd;
 	CBroadcast m_Broadcast;

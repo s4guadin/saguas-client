@@ -271,14 +271,7 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 			m_ServerCommandsNeedSorting = false;
 		}
 
-		if(GameClient()->m_Translate.QueueOutgoing(m_Mode == MODE_TEAM ? 1 : 0, m_Input.GetString()))
-		{
-			// Message was queued for translation.
-		}
-		else
-		{
-			SendChatQueued(m_Input.GetString());
-		}
+		SendChatQueued(m_Input.GetString());
 		m_pHistoryEntry = nullptr;
 		m_EditingNewLine = true;
 		DisableMode();
@@ -572,8 +565,7 @@ void CChat::OnMessage(int MsgType, void *pRawMsg)
 			AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 		*/
 
-		const int LineId = AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
-		GameClient()->m_Translate.QueueLine(LineId, GameClient()->m_Chat.GetLineText(LineId));
+		AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK &&
 			pMsg->m_ClientId == SERVER_MSG)
@@ -936,32 +928,6 @@ int CChat::AddLine(int ClientId, int Team, const char *pLine, const std::optiona
 int CChat::AddTwitchLine(const char *pLine)
 {
 	return AddLine(CLIENT_MSG, 0, pLine, ColorRGBA(0.55f, 0.72f, 1.0f, 1.0f), "");
-}
-
-const char *CChat::GetLineText(int LineId) const
-{
-	if(LineId < 0 || LineId >= MAX_LINES || !m_aLines[LineId].m_Initialized)
-		return "";
-	return m_aLines[LineId].m_aText;
-}
-
-void CChat::SetLineTranslated(int LineId, const char *pOriginal, const char *pTranslated)
-{
-	if(LineId < 0 || LineId >= MAX_LINES || pOriginal == nullptr || pTranslated == nullptr)
-		return;
-
-	CLine &Line = m_aLines[LineId];
-	if(!Line.m_Initialized || str_comp(Line.m_aText, pOriginal) != 0)
-		return;
-	if(str_comp(pOriginal, pTranslated) == 0)
-		return;
-
-	TextRender()->DeleteTextContainer(Line.m_TextContainerIndex);
-	Graphics()->DeleteQuadContainer(Line.m_QuadContainerIndex);
-	str_copy(Line.m_aText, pTranslated);
-	Line.m_aYOffset[0] = -1.0f;
-	Line.m_aYOffset[1] = -1.0f;
-	Line.m_Time = time();
 }
 
 void CChat::OnPrepareLines(float y)
@@ -1436,29 +1402,4 @@ void CChat::SendChatQueued(const char *pLine)
 	}
 }
 
-void CChat::SendTranslatedChatQueued(int Team, const char *pLine)
-{
-	if(!pLine || str_length(pLine) < 1)
-		return;
 
-	bool AddEntry = false;
-
-	if(m_LastChatSend + time_freq() < time())
-	{
-		SendChat(Team, pLine);
-		AddEntry = true;
-	}
-	else if(m_PendingChatCounter < 3)
-	{
-		++m_PendingChatCounter;
-		AddEntry = true;
-	}
-
-	if(AddEntry)
-	{
-		const int Length = str_length(pLine);
-		CHistoryEntry *pEntry = m_History.Allocate(sizeof(CHistoryEntry) + Length);
-		pEntry->m_Team = Team;
-		str_copy(pEntry->m_aText, pLine, Length + 1);
-	}
-}

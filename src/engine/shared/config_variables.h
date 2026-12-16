@@ -190,22 +190,6 @@ MACRO_CONFIG_INT(ClMapDownloadLowSpeedTime, cl_map_download_low_speed_time, 3, 0
 
 MACRO_CONFIG_STR(ClLanguagefile, cl_languagefile, 255, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "What language file to use")
 
-// chat translation
-MACRO_CONFIG_INT(ClTranslate, cl_translate, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Translate received chat messages")
-MACRO_CONFIG_INT(ClTranslateIncoming, cl_translate_incoming, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Translate received chat messages")
-MACRO_CONFIG_INT(ClTranslateOutgoing, cl_translate_outgoing, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Translate sent chat messages before sending")
-MACRO_CONFIG_STR(ClTranslateSource, cl_translate_source, 16, "auto", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Source language for received chat translation (auto for automatic detection)")
-MACRO_CONFIG_STR(ClTranslateTarget, cl_translate_target, 16, "pt", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Target language for received chat translation")
-MACRO_CONFIG_STR(ClTranslateOutSource, cl_translate_out_source, 16, "auto", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Source language for sent chat translation (auto for automatic detection)")
-MACRO_CONFIG_STR(ClTranslateOutTarget, cl_translate_out_target, 16, "en", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Target language for sent chat translation")
-MACRO_CONFIG_STR(ClTranslateBackend, cl_translate_backend, 32, "google", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Translation service (google, deepl, libretranslate)")
-MACRO_CONFIG_STR(ClTranslateEndpoint, cl_translate_endpoint, 256, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Endpoint for DeepL/LibreTranslate")
-MACRO_CONFIG_STR(ClTranslateKey, cl_translate_key, 256, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "API key for DeepL/LibreTranslate")
-MACRO_CONFIG_STR(ClTranslateIgnore, cl_translate_ignore, 128, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Detected languages that should not be translated (comma-separated codes)")
-MACRO_CONFIG_INT(ClTranslateStripPunctuation, cl_translate_strip_punctuation, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Remove punctuation from sent translated messages")
-MACRO_CONFIG_INT(ClTranslateWinX, cl_translate_win_x, -1, -1, 10000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Chat translation window X position (-1 for automatic)")
-MACRO_CONFIG_INT(ClTranslateWinY, cl_translate_win_y, -1, -1, 10000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Chat translation window Y position (-1 for automatic)")
-
 // skin loading
 #if defined(CONF_ARCH_IA32)
 MACRO_CONFIG_INT(ClSkinsLoadedMax, cl_skins_loaded_max, 256, 256, 8192, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Maximum number of skins that can be loaded at the same time")
