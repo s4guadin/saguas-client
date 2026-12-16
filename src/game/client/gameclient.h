@@ -63,6 +63,7 @@
 #include "components/saguas_badge.h"
 #include "components/saguas_inputs.h"
 #include "components/saguas_kog.h"
+#include "components/saguas_mapstats.h"
 #include "components/saguas_media.h"
 #include "components/saguas_screen.h"
 #include "components/saguas_twitch.h"
@@ -189,6 +190,7 @@ public:
 	CNamePlates m_NamePlates;
 	CSaguasBadge m_SaguasBadge;
 	CSaguasKog m_SaguasKog;
+	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
 	CSaguasScreen m_SaguasScreen;
 	CSaguasTwitch m_SaguasTwitch;

@@ -65,6 +65,7 @@ MACRO_CONFIG_STR(SgDiscordAppId, sg_discord_app_id, 32, "1582065772426043594", C
 MACRO_CONFIG_INT(SgScreenRatioMode, sg_screen_ratio_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch the game screen to a custom aspect ratio")
 MACRO_CONFIG_INT(SgScreenRatio, sg_screen_ratio, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Screen aspect ratio scale in percent (100 = native)")
 MACRO_CONFIG_INT(SgSettingsTab, sg_settings_tab, 0, 0, 4, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Selected Saguas settings tab (0 = input, 1 = badge, 2 = Twitch, 3 = KoG, 4 = screen)")
+MACRO_CONFIG_INT(SgMapStats, sg_mapstats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Record map statistics, personal records and show the completion screen")
 #if defined(CONF_PLATFORM_ANDROID) || defined(CONF_PLATFORM_IOS)
 MACRO_CONFIG_INT(ClTouchControls, cl_touch_controls, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable ingame touch controls")
 #else

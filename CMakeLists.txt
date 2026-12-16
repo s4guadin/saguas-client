@@ -2719,6 +2719,7 @@ if(CLIENT)
     components/menus_settings_graphics.cpp
     components/menus_settings_language.cpp
     components/menus_settings_player.cpp
+    components/menus_settings_mapstats.cpp
     components/menus_settings_saguas.cpp
     components/menus_settings_sound.cpp
     components/menus_settings_tee.cpp
@@ -2741,6 +2742,12 @@ if(CLIENT)
     components/saguas_inputs.h
     components/saguas_kog.cpp
     components/saguas_kog.h
+    components/saguas_mapstats.cpp
+    components/saguas_mapstats.h
+    components/saguas_mapstats_db.cpp
+    components/saguas_mapstats_db.h
+    components/saguas_mapstats_online.cpp
+    components/saguas_mapstats_online.h
     components/saguas_media.cpp
     components/saguas_media.h
     components/saguas_media_winrt.h

@@ -16,6 +16,8 @@
 #include <game/client/ui.h>
 #include <game/localization.h>
 
+#include <algorithm>
+
 namespace
 {
 	int *ModeAmount(int Mode)
@@ -76,15 +78,59 @@ namespace
 
 void CMenus::RenderSettingsSaguas(CUIRect MainView)
 {
-	CUIRect Label, Tabs;
+	CUIRect Tabs;
+	CUIRect HeaderRow, HeaderLeft, HeaderRight;
+	MainView.HSplitTop(42.0f, &HeaderRow, &MainView);
+	const float RightWidth = std::clamp(HeaderRow.w * 0.56f, 280.0f, 420.0f);
+	HeaderRow.VSplitRight(RightWidth, &HeaderLeft, &HeaderRight);
+	HeaderLeft.VSplitRight(8.0f, &HeaderLeft, nullptr);
 
-	MainView.HSplitTop(24.0f, &Label, &MainView);
-	Ui()->DoLabel(&Label, "Saguas", 20.0f, TEXTALIGN_ML);
-	MainView.HSplitTop(15.0f, &Label, &MainView);
-	TextRender()->TextColor(MenuStyle::TextSecondary);
-	Ui()->DoLabel(&Label, Localize("Client settings"), 10.0f, TEXTALIGN_ML);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	{
+		CUIRect TitleLabel, SubtitleLabel;
+		HeaderLeft.HSplitTop(24.0f, &TitleLabel, &HeaderLeft);
+		Ui()->DoLabel(&TitleLabel, "Saguas", 20.0f, TEXTALIGN_ML);
+		HeaderLeft.HSplitTop(15.0f, &SubtitleLabel, nullptr);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&SubtitleLabel, Localize("Client settings"), 10.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
+	{
+		CUIRect ControlsRow, Description, LeftPart, OpenButton;
+		HeaderRight.HSplitTop(20.0f, &ControlsRow, &Description);
+		ControlsRow.VSplitRight(118.0f, &LeftPart, &OpenButton);
+		LeftPart.Margin(1.0f, &LeftPart);
+		OpenButton.Margin(1.0f, &OpenButton);
+		if(DoButton_CheckBox(&g_Config.m_SgMapStats, "Map Statistics", g_Config.m_SgMapStats, &LeftPart))
+			g_Config.m_SgMapStats ^= 1;
+
+		static CButtonContainer s_MapStatsButton;
+		if(DoButton_Menu(&s_MapStatsButton, Localize("MAP STATS"), 0, &OpenButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.5f, MenuStyle::Accent))
+		{
+			m_MapStatsOpen = true;
+			m_MapStatsSelectedMapId = -1;
+			m_MapStatsListPage = 0;
+			m_MapStatsHistoryPage = 0;
+			GameClient()->m_SaguasMapStats.RefreshSummaries();
+		}
+
+		Description.HSplitTop(2.0f, nullptr, &Description);
+		Description.HSplitTop(13.0f, &Description, nullptr);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&Description, "Registra seus tempos, recordes e estatísticas em cada mapa.", 9.5f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
+
+	if(m_MapStatsOpen)
+	{
+		CUIRect Content = MainView;
+		Content.Draw(MenuStyle::Panel, IGraphics::CORNER_ALL, 6.0f);
+		Content.Margin(18.0f, &Content);
+		RenderSettingsMapStats(Content);
+		return;
+	}
 
 	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 4)
 		g_Config.m_SgSettingsTab = 0;

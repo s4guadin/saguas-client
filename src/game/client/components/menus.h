@@ -603,7 +603,15 @@ protected:
 	void RenderSettingsSaguasBadge(CUIRect MainView);
 	void RenderSettingsSaguasTwitch(CUIRect MainView);
 	void RenderSettingsSaguasKog(CUIRect MainView);
-void RenderSettingsSaguasScreen(CUIRect MainView);
+	void RenderSettingsSaguasScreen(CUIRect MainView);
+
+	// found in menus_settings_mapstats.cpp
+	void RenderSettingsMapStats(CUIRect MainView);
+	bool m_MapStatsOpen = false;
+	int m_MapStatsSelectedMapId = -1;
+	int m_MapStatsListPage = 0;
+	int m_MapStatsHistoryPage = 0;
+	CLineInputBuffered<64> m_MapStatsSearchInput;
 	
 
 	// found in menus_settings_general.cpp
