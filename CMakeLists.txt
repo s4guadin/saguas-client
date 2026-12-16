@@ -808,6 +808,7 @@ if(TARGET_OS STREQUAL "windows")
   list(APPEND PLATFORM_LIBS bcrypt.lib userenv.lib) # for Rust (https://github.com/rust-lang/rust/issues/91974)
   list(APPEND PLATFORM_LIBS synchronization.lib) # WaitOnAddress/WakeByAddress for Rust std on newer rustc
   list(APPEND PLATFORM_LIBS ole32.lib) # CoInitialize(Ex)
+  list(APPEND PLATFORM_LIBS runtimeobject.lib) # RoInitialize and Windows Runtime strings
   list(APPEND PLATFORM_LIBS shell32.lib)
   list(APPEND PLATFORM_LIBS ntdll.lib) # https://github.com/ddnet/ddnet/issues/6725
   list(APPEND PLATFORM_LIBS uuid.lib) # FOLDERID_RoamingAppData
@@ -2740,6 +2741,9 @@ if(CLIENT)
     components/saguas_inputs.h
     components/saguas_kog.cpp
     components/saguas_kog.h
+    components/saguas_media.cpp
+    components/saguas_media.h
+    components/saguas_media_winrt.h
     components/saguas_screen.cpp
     components/saguas_screen.h
     components/saguas_twitch.cpp
