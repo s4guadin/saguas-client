@@ -68,6 +68,8 @@ MACRO_CONFIG_STR(SgTwitchChannel, sg_twitch_channel, 64, "", CFGFLAG_CLIENT | CF
 MACRO_CONFIG_INT(SgTwitchSound, sg_twitch_sound, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Play a sound for new Twitch chat messages")
 MACRO_CONFIG_INT(SgTwitchSoundVolume, sg_twitch_sound_volume, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Twitch notification sound volume")
 MACRO_CONFIG_STR(SgKogPlayer, sg_kog_player, 64, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Last player searched in the KoG stats tab")
+MACRO_CONFIG_INT(SgKogSource, sg_kog_source, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Data source in the KoG stats tab (0 = DDNet, 1 = KoG)")
+MACRO_CONFIG_INT(SgKogViewMode, sg_kog_view_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "View mode in the KoG stats tab (0 = individual, 1 = team)")
 MACRO_CONFIG_STR(SgDiscordAppId, sg_discord_app_id, 32, "1582065772426043594", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Discord application ID for rich presence (empty disables it)")
 MACRO_CONFIG_INT(SgScreenRatioMode, sg_screen_ratio_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch the game screen to a custom aspect ratio")
 MACRO_CONFIG_INT(SgScreenRatio, sg_screen_ratio, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Screen aspect ratio scale in percent (100 = native)")

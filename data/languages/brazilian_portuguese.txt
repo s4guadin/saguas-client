@@ -3050,3 +3050,87 @@ Not downloaded
 Notifications
 == Notificações
 
+%d common unfinished maps
+== %d mapas inacabados em comum
+
+Add player...
+== Adicionar jogador...
+
+Add players to compare unfinished maps
+== Adicione jogadores para comparar mapas inacabados
+
+Categories
+== Categorias
+
+Categories and difficulties
+== Categorias e dificuldades
+
+Clear
+== Limpar
+
+Common unfinished maps
+== Mapas inacabados em comum
+
+Data from ddnet.org
+== Dados de ddnet.org
+
+Detect team
+== Detectar time
+
+Enter a player name and press Search, or use My profile.
+== Digite o nome de um jogador e pressione Pesquisar, ou use Meu perfil.
+
+Failed to load '%s'. Press Reload.
+== Falha ao carregar '%s'. Pressione Recarregar.
+
+Filter map...
+== Filtrar mapa...
+
+Individual
+== Individual
+
+Join a server to detect your team
+== Entre em um servidor para detectar seu time
+
+Latest finishes
+== Conclusões recentes
+
+Loading profile of '%s'...
+== Carregando perfil de '%s'...
+
+MAP STATS
+== ESTATÍSTICAS DO MAPA
+
+My profile
+== Meu perfil
+
+No common unfinished maps found
+== Nenhum mapa inacabado em comum encontrado
+
+No players in the team. Use Detect team or add names above.
+== Nenhum jogador no time. Use Detectar time ou adicione nomes acima.
+
+No recent finishes.
+== Nenhuma conclusão recente.
+
+Order: A-Z
+== Ordem: A-Z
+
+Points (High)
+== Pontos (Maior)
+
+Points (Low)
+== Pontos (Menor)
+
+Reload
+== Recarregar
+
+Team members
+== Membros do time
+
+Teammates
+== Parceiros
+
+%d finishes
+== %d conclusões
+

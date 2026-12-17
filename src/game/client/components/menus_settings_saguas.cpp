@@ -14,10 +14,13 @@
 #include <game/client/gameclient.h>
 #include <game/client/lineinput.h>
 #include <game/client/ui.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <vector>
 
 namespace
 {
@@ -214,6 +217,64 @@ namespace
 		Knob.Draw(ColorRGBA(0.02f, 0.03f, 0.06f, 0.85f), IGraphics::CORNER_ALL, Knob.w / 2.0f);
 		Knob.Margin(1.0f, &Knob);
 		Knob.Draw(Enabled ? ColorRGBA(0.95f, 0.96f, 1.0f, 1.0f) : ColorRGBA(0.55f, 0.60f, 0.70f, 0.75f), IGraphics::CORNER_ALL, Knob.w / 2.0f);
+	}
+
+	void SaguasUrlEncode(const char *pInput, char *pOutput, size_t OutputSize)
+	{
+		if(pOutput == nullptr || OutputSize == 0)
+			return;
+		static const char s_aHex[] = "0123456789ABCDEF";
+		size_t Out = 0;
+		for(const unsigned char *p = (const unsigned char *)pInput; p != nullptr && *p != '\0'; p++)
+		{
+			const unsigned char C = *p;
+			const bool Plain = std::isalnum(C) || C == '-' || C == '_' || C == '.' || C == '~';
+			const size_t Needed = Plain ? 1 : 3;
+			if(Out + Needed + 1 > OutputSize)
+				break;
+			if(Plain)
+			{
+				pOutput[Out++] = (char)C;
+			}
+			else
+			{
+				pOutput[Out++] = '%';
+				pOutput[Out++] = s_aHex[(C >> 4) & 0xF];
+				pOutput[Out++] = s_aHex[C & 0xF];
+			}
+		}
+		pOutput[Out] = '\0';
+	}
+
+	ColorRGBA SaguasCategoryColor(const char *pName)
+	{
+		if(pName == nullptr || pName[0] == '\0')
+			return ColorRGBA(0.78f, 0.82f, 0.90f, 1.0f);
+		if(str_comp_nocase(pName, "Novice") == 0 || str_comp_nocase(pName, "Easy") == 0)
+			return ColorRGBA(0.42f, 0.90f, 0.48f, 1.0f);
+		if(str_comp_nocase(pName, "Moderate") == 0 || str_comp_nocase(pName, "Main") == 0)
+			return ColorRGBA(0.92f, 0.88f, 0.36f, 1.0f);
+		if(str_comp_nocase(pName, "Brutal") == 0 || str_comp_nocase(pName, "Hard") == 0)
+			return ColorRGBA(0.97f, 0.56f, 0.24f, 1.0f);
+		if(str_comp_nocase(pName, "Insane") == 0 || str_comp_nocase(pName, "Ins") == 0)
+			return ColorRGBA(0.96f, 0.32f, 0.32f, 1.0f);
+		if(str_comp_nocase(pName, "Extreme") == 0 || str_comp_nocase(pName, "Ext") == 0)
+			return ColorRGBA(0.80f, 0.42f, 0.98f, 1.0f);
+		if(str_comp_nocase(pName, "Solo") == 0 || str_comp_nocase(pName, "Sol") == 0)
+			return ColorRGBA(0.45f, 0.72f, 1.0f, 1.0f);
+		if(str_comp_nocase(pName, "Mod") == 0)
+			return ColorRGBA(0.36f, 0.82f, 0.74f, 1.0f);
+		return ColorRGBA(0.86f, 0.89f, 0.95f, 1.0f);
+	}
+
+	void SaguasFormatTime(float Time, char *pBuf, size_t BufSize)
+	{
+		const int Minutes = (int)(Time / 60.0f);
+		const float Seconds = Time - (float)(Minutes * 60);
+		if(Minutes > 0)
+			str_format(pBuf, BufSize, "%02d:%05.2f", Minutes, Seconds);
+		else
+			str_format(pBuf, BufSize, "%05.2f", Seconds);
 	}
 } // namespace
 
@@ -623,161 +684,748 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect MainView)
 
 void CMenus::RenderSettingsSaguasKog(CUIRect MainView)
 {
-	CUIRect Label, Row, Input, Button, Card;
-	const float Rounding = 5.0f;
 	CSaguasKog &Kog = GameClient()->m_SaguasKog;
+	const float Rounding = 4.0f;
 
-	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("KoG stats"));
-	MenuStyle::SectionLabel(Ui(), TextRender(), &MainView, Localize("Player"));
+	const bool TeamMode = g_Config.m_SgKogViewMode == 1;
+	const bool IsKog = g_Config.m_SgKogSource == 1;
+	const CSaguasKog::ESource Source = IsKog ? CSaguasKog::ESource::KOG : CSaguasKog::ESource::DDNET;
+	const ColorRGBA PanelFill(0.045f, 0.06f, 0.10f, 0.94f);
+	const ColorRGBA RowFill(0.0f, 0.0f, 0.0f, 0.28f);
+	const ColorRGBA HeaderBand(0.0f, 0.0f, 0.0f, 0.30f);
 
-	MainView.HSplitTop(24.0f, &Row, &MainView);
-	Row.VSplitLeft(Row.w - 100.0f, &Input, &Row);
-	Row.VSplitLeft(8.0f, nullptr, &Row);
-	Button = Row;
+	// ---------- Row 1: mode, source, reload and web links ----------
+	CUIRect Toolbar, LeftGroup, RightGroup, Button;
+	MainView.HSplitTop(24.0f, &Toolbar, &MainView);
+	Toolbar.VSplitRight(152.0f, &LeftGroup, &RightGroup);
+
+	static CButtonContainer s_aModeButtons[2];
+	static CButtonContainer s_aSourceButtons[2];
+	static CButtonContainer s_RefreshButton;
+	static CButtonContainer s_DDNetWebButton;
+	static CButtonContainer s_KoGWebButton;
+
+	LeftGroup.VSplitLeft(84.0f, &Button, &LeftGroup);
+	Button.Margin(1.0f, &Button);
+	if(DoButton_Menu(&s_aModeButtons[0], Localize("Individual"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L, Rounding, 0.22f, TeamMode ? MenuStyle::SurfaceElevated : MenuStyle::Accent))
+	{
+		if(TeamMode)
+			g_Config.m_SgKogViewMode = 0;
+	}
+	LeftGroup.VSplitLeft(64.0f, &Button, &LeftGroup);
+	Button.Margin(1.0f, &Button);
+	if(DoButton_Menu(&s_aModeButtons[1], Localize("Team"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R, Rounding, 0.22f, TeamMode ? MenuStyle::Accent : MenuStyle::SurfaceElevated))
+	{
+		if(!TeamMode)
+		{
+			g_Config.m_SgKogViewMode = 1;
+			Kog.TeamMarkDirty();
+		}
+	}
+
+	LeftGroup.VSplitLeft(10.0f, nullptr, &LeftGroup);
+
+	LeftGroup.VSplitLeft(60.0f, &Button, &LeftGroup);
+	Button.Margin(1.0f, &Button);
+	if(DoButton_Menu(&s_aSourceButtons[0], "DDNet", 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L, Rounding, 0.22f, IsKog ? MenuStyle::SurfaceElevated : MenuStyle::Accent))
+	{
+		if(IsKog)
+		{
+			g_Config.m_SgKogSource = 0;
+			Kog.OnSourceChanged();
+		}
+	}
+	LeftGroup.VSplitLeft(46.0f, &Button, &LeftGroup);
+	Button.Margin(1.0f, &Button);
+	if(DoButton_Menu(&s_aSourceButtons[1], "KoG", 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R, Rounding, 0.22f, IsKog ? MenuStyle::Accent : MenuStyle::SurfaceElevated))
+	{
+		if(!IsKog)
+		{
+			g_Config.m_SgKogSource = 1;
+			Kog.OnSourceChanged();
+		}
+	}
+
+	LeftGroup.VSplitLeft(10.0f, nullptr, &LeftGroup);
+	LeftGroup.VSplitLeft(88.0f, &Button, &LeftGroup);
+	if(DoButton_Menu(&s_RefreshButton, Localize("Reload"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.09f, 0.25f, 0.32f, 0.95f)))
+		Kog.Refresh();
+
+	const char *pWebName = Kog.Profile().m_Valid ? Kog.Profile().m_aName : (g_Config.m_SgKogPlayer[0] != '\0' ? g_Config.m_SgKogPlayer : Client()->PlayerName());
+
+	RightGroup.VSplitRight(66.0f, &RightGroup, &Button);
+	if(DoButton_Menu(&s_KoGWebButton, "KoG.tw", 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.38f, 0.22f, 0.10f, 0.95f)))
+	{
+		char aEscaped[256];
+		SaguasUrlEncode(pWebName, aEscaped, sizeof(aEscaped));
+		char aUrl[512];
+		str_format(aUrl, sizeof(aUrl), "https://kog.tw/#p=players&player=%s", aEscaped);
+		Client()->ViewLink(aUrl);
+	}
+	RightGroup.VSplitRight(4.0f, &RightGroup, nullptr);
+	RightGroup.VSplitRight(78.0f, &RightGroup, &Button);
+	if(DoButton_Menu(&s_DDNetWebButton, "DDNet.org", 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.10f, 0.23f, 0.45f, 0.95f)))
+	{
+		char aEscaped[256];
+		SaguasUrlEncode(pWebName, aEscaped, sizeof(aEscaped));
+		char aUrl[512];
+		str_format(aUrl, sizeof(aUrl), "https://ddnet.org/players/%s", aEscaped);
+		Client()->ViewLink(aUrl);
+	}
+
+	// ---------- Row 2: search or team controls ----------
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
 
 	static CLineInput s_KogPlayerInput;
-	s_KogPlayerInput.SetBuffer(g_Config.m_SgKogPlayer, sizeof(g_Config.m_SgKogPlayer));
-	s_KogPlayerInput.SetEmptyText(Localize("player name"));
-	Ui()->DoEditBox(&s_KogPlayerInput, &Input, 13.0f, IGraphics::CORNER_ALL);
-	const bool KogEnterPressed = Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER);
+	static CLineInput s_KogTeamInput;
+	static char s_aTeamInputBuf[64] = "";
+	static CButtonContainer s_SearchButton;
+	static CButtonContainer s_MyProfileButton;
+	static CButtonContainer s_DetectTeamButton;
+	static CButtonContainer s_AddTeamButton;
+	static CButtonContainer s_ClearTeamButton;
 
-	static CButtonContainer s_KogSearchButton;
-	if(KogEnterPressed || DoButton_Menu(&s_KogSearchButton, Localize("Search"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.55f, 0.42f, 0.12f, 0.95f)))
-		Kog.Search(g_Config.m_SgKogPlayer);
+	CUIRect Row2;
+	MainView.HSplitTop(24.0f, &Row2, &MainView);
 
-	if(Kog.Status() != CSaguasKog::EStatus::DONE)
+	if(!TeamMode)
 	{
-		MainView.HSplitTop(10.0f, nullptr, &MainView);
-		MainView.HSplitTop(16.0f, &Label, &MainView);
-		TextRender()->TextColor(MenuStyle::TextSecondary);
-		Ui()->DoLabel(&Label, Kog.StatusText(), 12.0f, TEXTALIGN_ML);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
+		CUIRect Input, ButtonArea;
+		Row2.VSplitLeft(250.0f, &Input, &Row2);
+		s_KogPlayerInput.SetBuffer(g_Config.m_SgKogPlayer, sizeof(g_Config.m_SgKogPlayer));
+		s_KogPlayerInput.SetEmptyText(Localize("player name"));
+		const bool InputWasActive = CLineInput::GetActiveInput() == &s_KogPlayerInput;
+		Ui()->DoEditBox(&s_KogPlayerInput, &Input, 12.0f, IGraphics::CORNER_ALL);
+		const bool EnterPressed = InputWasActive && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER);
 
-		MainView.HSplitTop(6.0f, nullptr, &MainView);
-		MainView.HSplitTop(14.0f, &Label, &MainView);
-		TextRender()->TextColor(MenuStyle::TextMuted);
-		Ui()->DoLabel(&Label, Localize("Data from kog.tw"), 10.0f, TEXTALIGN_ML);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-		return;
-	}
-
-	MainView.HSplitTop(8.0f, nullptr, &MainView);
-	MainView.HSplitTop(60.0f, &Card, &MainView);
-	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
-
-	CUIRect CardInner = Card;
-	CardInner.Margin(10.0f, &CardInner);
-	CUIRect NameArea, PointsArea;
-	CardInner.VSplitLeft(CardInner.w - 280.0f, &NameArea, &PointsArea);
-	CUIRect NameTop, NameBottom, PointsTop, PointsBottom;
-	NameArea.HSplitTop(20.0f, &NameTop, &NameBottom);
-	PointsArea.HSplitTop(20.0f, &PointsTop, &PointsBottom);
-
-	char aBuf[160];
-	Ui()->DoLabel(&NameTop, Kog.Name(), 18.0f, TEXTALIGN_ML);
-	TextRender()->TextColor(MenuStyle::TextSecondary);
-	str_format(aBuf, sizeof(aBuf), "%s %d", Localize("Rank"), Kog.Rank());
-	Ui()->DoLabel(&NameBottom, aBuf, 11.0f, TEXTALIGN_ML);
-
-	str_format(aBuf, sizeof(aBuf), "%s %d   %s %d", Localize("Points"), Kog.Points(), Localize("Season"), Kog.SeasonPoints());
-	Ui()->DoLabel(&PointsTop, aBuf, 13.0f, TEXTALIGN_MR);
-	str_format(aBuf, sizeof(aBuf), "%s %d", Localize("Fixed"), Kog.FixedPoints());
-	Ui()->DoLabel(&PointsBottom, aBuf, 11.0f, TEXTALIGN_MR);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-
-	MainView.HSplitTop(10.0f, nullptr, &MainView);
-	MenuStyle::SectionLabel(Ui(), TextRender(), &MainView, Localize("Maps finished"));
-
-	MainView.HSplitTop(4.0f, nullptr, &MainView);
-	MainView.HSplitTop(16.0f, &Row, &MainView);
-	static const char *s_apDifficultyNames[7] = {"Sol", "Easy", "Main", "Hard", "Ins", "Ext", "Mod"};
-	TextRender()->TextColor(MenuStyle::TextMuted);
-	for(int i = 0; i < 7; i++)
-	{
-		CUIRect Cell;
-		Row.VSplitLeft(Row.w / (7 - i), &Cell, &Row);
-		Ui()->DoLabel(&Cell, s_apDifficultyNames[i], 10.0f, TEXTALIGN_MC);
-	}
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-
-	MainView.HSplitTop(20.0f, &Row, &MainView);
-	for(int i = 0; i < 7; i++)
-	{
-		CUIRect Cell;
-		Row.VSplitLeft(Row.w / (7 - i), &Cell, &Row);
-		const CSaguasKog::SDifficulty &Difficulty = Kog.Difficulty(i);
-		if(Difficulty.m_Total <= 0)
+		Row2.VSplitLeft(6.0f, nullptr, &Row2);
+		Row2.VSplitLeft(76.0f, &ButtonArea, &Row2);
+		bool SearchPressed = DoButton_Menu(&s_SearchButton, Localize("Search"), 0, &ButtonArea, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, MenuStyle::Accent);
+		Row2.VSplitLeft(6.0f, nullptr, &Row2);
+		Row2.VSplitLeft(88.0f, &ButtonArea, &Row2);
+		if(DoButton_Menu(&s_MyProfileButton, Localize("My profile"), 0, &ButtonArea, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.12f, 0.36f, 0.27f, 0.95f)))
 		{
-			Ui()->DoLabel(&Cell, "-", 13.0f, TEXTALIGN_MC);
-			continue;
+			str_copy(g_Config.m_SgKogPlayer, Client()->PlayerName(), sizeof(g_Config.m_SgKogPlayer));
+			SearchPressed = true;
 		}
-		str_format(aBuf, sizeof(aBuf), "%d / %d", Difficulty.m_Finished, Difficulty.m_Total);
-		const bool Complete = Difficulty.m_Finished >= Difficulty.m_Total;
-		TextRender()->TextColor(Complete ? MenuStyle::Success : TextRender()->DefaultTextColor());
-		Ui()->DoLabel(&Cell, aBuf, 13.0f, TEXTALIGN_MC);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-	}
+		if(SearchPressed || EnterPressed)
+		{
+			Kog.Search(g_Config.m_SgKogPlayer);
+			if(EnterPressed)
+				Ui()->SetActiveItem(nullptr);
+		}
 
-	MainView.HSplitTop(12.0f, nullptr, &MainView);
-	MenuStyle::SectionLabel(Ui(), TextRender(), &MainView, Localize("Top 10 teammates"));
-
-	MainView.HSplitTop(2.0f, nullptr, &MainView);
-	if(Kog.NumTeammates() == 0)
-	{
-		MainView.HSplitTop(16.0f, &Label, &MainView);
-		TextRender()->TextColor(MenuStyle::TextMuted);
-		Ui()->DoLabel(&Label, Localize("No teammates found."), 11.0f, TEXTALIGN_ML);
+		Row2.VSplitLeft(10.0f, nullptr, &Row2);
+		const CSaguasKog::EStatus Status = Kog.Status();
+		if(Status == CSaguasKog::EStatus::LOADING)
+		{
+			TextRender()->TextColor(MenuStyle::TextSecondary);
+			Ui()->DoLabel(&Row2, Kog.StatusText(), 10.5f, TEXTALIGN_MR);
+		}
+		else if(Status == CSaguasKog::EStatus::NOT_FOUND || Status == CSaguasKog::EStatus::ERROR || Status == CSaguasKog::EStatus::EMPTY)
+		{
+			TextRender()->TextColor(MenuStyle::Danger);
+			Ui()->DoLabel(&Row2, Kog.StatusText(), 10.5f, TEXTALIGN_MR);
+		}
+		else if(Status == CSaguasKog::EStatus::DONE)
+		{
+			TextRender()->TextColor(MenuStyle::TextMuted);
+			Ui()->DoLabel(&Row2, IsKog ? Localize("Data from kog.tw") : Localize("Data from ddnet.org"), 10.5f, TEXTALIGN_MR);
+		}
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 	else
 	{
-		CUIRect List;
-		MainView.HSplitTop(90.0f, &List, &MainView);
-		CUIRect LeftColumn, RightColumn;
-		List.VSplitLeft(List.w * 0.5f - 10.0f, &LeftColumn, &List);
-		List.VSplitLeft(20.0f, nullptr, &List);
-		RightColumn = List;
+		CUIRect Input, ButtonArea;
+		Row2.VSplitLeft(98.0f, &ButtonArea, &Row2);
+		if(DoButton_Menu(&s_DetectTeamButton, Localize("Detect team"), 0, &ButtonArea, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.12f, 0.36f, 0.27f, 0.95f)))
+			Kog.TeamDetect();
+		Row2.VSplitLeft(6.0f, nullptr, &Row2);
+		Row2.VSplitLeft(190.0f, &Input, &Row2);
+		s_KogTeamInput.SetBuffer(s_aTeamInputBuf, sizeof(s_aTeamInputBuf));
+		s_KogTeamInput.SetEmptyText(Localize("Add player..."));
+		const bool TeamInputWasActive = CLineInput::GetActiveInput() == &s_KogTeamInput;
+		Ui()->DoEditBox(&s_KogTeamInput, &Input, 12.0f, IGraphics::CORNER_ALL);
+		const bool TeamEnterPressed = TeamInputWasActive && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER);
 
-		for(int Col = 0; Col < 2; Col++)
+		Row2.VSplitLeft(6.0f, nullptr, &Row2);
+		Row2.VSplitLeft(74.0f, &ButtonArea, &Row2);
+		if(DoButton_Menu(&s_AddTeamButton, Localize("Add"), 0, &ButtonArea, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, MenuStyle::Accent) || TeamEnterPressed)
 		{
-			CUIRect Column = Col == 0 ? LeftColumn : RightColumn;
-			for(int RowIndex = 0; RowIndex < 5; RowIndex++)
+			Kog.TeamAdd(s_aTeamInputBuf);
+			s_aTeamInputBuf[0] = '\0';
+			if(TeamEnterPressed)
+				Ui()->SetActiveItem(nullptr);
+		}
+		Row2.VSplitLeft(6.0f, nullptr, &Row2);
+		Row2.VSplitLeft(68.0f, &ButtonArea, &Row2);
+		if(DoButton_Menu(&s_ClearTeamButton, Localize("Clear"), 0, &ButtonArea, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, ColorRGBA(0.40f, 0.16f, 0.18f, 0.95f)))
+			Kog.TeamClear();
+
+		Row2.VSplitLeft(10.0f, nullptr, &Row2);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&Row2, Kog.TeamStatusText(), 10.5f, TEXTALIGN_MR);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
+	// ---------- Team comparison view ----------
+	if(TeamMode)
+	{
+		MainView.HSplitTop(5.0f, nullptr, &MainView);
+		CUIRect TeamLeft, TeamRight;
+		MainView.VSplitLeft(286.0f, &TeamLeft, &MainView);
+		MainView.VSplitLeft(6.0f, nullptr, &MainView);
+		TeamRight = MainView;
+
+		MenuStyle::PanelBorder(TeamLeft, PanelFill, 6.0f);
+		MenuStyle::PanelBorder(TeamRight, PanelFill, 6.0f);
+		TeamLeft.Margin(3.0f, &TeamLeft);
+		TeamRight.Margin(3.0f, &TeamRight);
+
+		// Left: team members
+		CUIRect MembersHeader, MembersList;
+		TeamLeft.HSplitTop(20.0f, &MembersHeader, &MembersList);
+		MembersList.HSplitTop(2.0f, nullptr, &MembersList);
+		MembersHeader.Draw(HeaderBand, IGraphics::CORNER_ALL, 3.0f);
+		char aMembersTitle[64];
+		str_format(aMembersTitle, sizeof(aMembersTitle), "%s (%d)", Localize("Team members"), Kog.NumTeamPlayers());
+		TextRender()->TextColor(MenuStyle::Warning);
+		Ui()->DoLabel(&MembersHeader, aMembersTitle, 11.0f, TEXTALIGN_MC);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		static CScrollRegion s_KogMembersScroll;
+		CScrollRegionParams MemParams;
+		MemParams.m_ScrollUnit = 24.0f;
+		MemParams.m_ScrollbarMargin = 2.0f;
+		s_KogMembersScroll.Begin(&MembersList, &MemParams);
+		{
+			static CButtonContainer s_aMemberRemoveButtons[12];
+			int RemoveIndex = -1;
+			if(Kog.NumTeamPlayers() == 0)
 			{
-				const int Index = Col * 5 + RowIndex;
-				if(Index >= Kog.NumTeammates())
-					break;
+				CUIRect EmptyLabel;
+				MembersList.HSplitTop(46.0f, &EmptyLabel, &MembersList);
+				if(s_KogMembersScroll.AddRect(EmptyLabel))
+				{
+					TextRender()->TextColor(MenuStyle::TextMuted);
+					Ui()->DoLabel(&EmptyLabel, Localize("No players in the team. Use Detect team or add names above."), 10.0f, TEXTALIGN_MC);
+					TextRender()->TextColor(TextRender()->DefaultTextColor());
+				}
+			}
+			else
+			{
+				const float RowH = 22.0f;
+				for(int i = 0; i < Kog.NumTeamPlayers(); i++)
+				{
+					CUIRect ItemRect;
+					MembersList.HSplitTop(RowH, &ItemRect, &MembersList);
+					MembersList.HSplitTop(2.0f, nullptr, &MembersList);
+					if(!s_KogMembersScroll.AddRect(ItemRect))
+						continue;
+					ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+					ItemRect.Margin(3.0f, &ItemRect);
 
-				CUIRect Item;
-				Column.HSplitTop(18.0f, &Item, &Column);
-				if(Index % 2 == 0)
-					Item.Draw(MenuStyle::RowAlt, IGraphics::CORNER_ALL, 3.0f);
+					CUIRect RemoveBtn, StatCol, NameCol = ItemRect;
+					NameCol.VSplitRight(18.0f, &NameCol, &RemoveBtn);
+					NameCol.VSplitRight(6.0f, &NameCol, nullptr);
+					NameCol.VSplitRight(108.0f, &NameCol, &StatCol);
 
-				CUIRect Number, Name, Finishes;
-				Item.VSplitLeft(22.0f, &Number, &Item);
-				Item.VSplitLeft(Item.w - 40.0f, &Name, &Finishes);
+					SLabelProperties NameProps;
+					NameProps.m_MaxWidth = NameCol.w;
+					NameProps.m_EllipsisAtEnd = true;
+					Ui()->DoLabel(&NameCol, Kog.TeamPlayer(i), 10.5f, TEXTALIGN_ML, NameProps);
 
-				char aNumber[16];
-				str_format(aNumber, sizeof(aNumber), "%d.", Index + 1);
+					const CSaguasKog::SProfile *pMember = Kog.CachedProfile(Source, Kog.TeamPlayer(i));
+					if(pMember != nullptr)
+					{
+						char aStat[64];
+						if(!IsKog && pMember->m_Rank > 0)
+							str_format(aStat, sizeof(aStat), "%d pts (#%d)", pMember->m_Points, pMember->m_Rank);
+						else
+							str_format(aStat, sizeof(aStat), "%d pts", pMember->m_Points);
+						TextRender()->TextColor(MenuStyle::Success);
+						Ui()->DoLabel(&StatCol, aStat, 10.0f, TEXTALIGN_MR);
+					}
+					else
+					{
+						TextRender()->TextColor(MenuStyle::Warning);
+						Ui()->DoLabel(&StatCol, Localize("Loading..."), 9.5f, TEXTALIGN_MR);
+					}
+					TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+					if(DoButton_Menu(&s_aMemberRemoveButtons[i], "X", 0, &RemoveBtn, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 3.0f, 0.0f, ColorRGBA(0.40f, 0.16f, 0.18f, 0.95f)))
+						RemoveIndex = i;
+				}
+			}
+			if(RemoveIndex >= 0)
+				Kog.TeamRemove(RemoveIndex);
+		}
+		s_KogMembersScroll.End();
+
+		// Right: common unfinished maps
+		CUIRect CommonHeader, CommonList;
+		TeamRight.HSplitTop(20.0f, &CommonHeader, &CommonList);
+		CommonList.HSplitTop(2.0f, nullptr, &CommonList);
+		CommonHeader.Draw(HeaderBand, IGraphics::CORNER_ALL, 3.0f);
+
+		static int s_KogSortMode = 0; // 0 = A-Z, 1 = points high, 2 = points low
+		static CButtonContainer s_KogSortButton;
+		static CLineInput s_KogMapFilter;
+		static char s_aMapFilterBuf[48] = "";
+		CUIRect SortBtn, FilterBox, TitleRect = CommonHeader;
+		TitleRect.VSplitRight(96.0f, &TitleRect, &SortBtn);
+		SortBtn.Margin(1.0f, &SortBtn);
+		TitleRect.VSplitRight(128.0f, &TitleRect, &FilterBox);
+		FilterBox.Margin(1.0f, &FilterBox);
+		TitleRect.VSplitRight(4.0f, &TitleRect, nullptr);
+		TitleRect.VSplitLeft(6.0f, nullptr, &TitleRect);
+
+		s_KogMapFilter.SetBuffer(s_aMapFilterBuf, sizeof(s_aMapFilterBuf));
+		s_KogMapFilter.SetEmptyText(Localize("Filter map..."));
+		Ui()->DoEditBox(&s_KogMapFilter, &FilterBox, 10.0f, IGraphics::CORNER_ALL);
+
+		const char *pSortLabel = s_KogSortMode == 1 ? Localize("Points (High)") : (s_KogSortMode == 2 ? Localize("Points (Low)") : Localize("Order: A-Z"));
+		if(DoButton_TabAccent(&s_KogSortButton, pSortLabel, s_KogSortMode != 0, &SortBtn, IGraphics::CORNER_ALL, 3.0f))
+			s_KogSortMode = (s_KogSortMode + 1) % 3;
+
+		char aCommonTitle[96];
+		str_format(aCommonTitle, sizeof(aCommonTitle), "%s (%d)", Localize("Common unfinished maps"), Kog.NumCommonMaps());
+		TextRender()->TextColor(MenuStyle::Warning);
+		{
+			SLabelProperties TitleProps;
+			TitleProps.m_MaxWidth = TitleRect.w;
+			TitleProps.m_EllipsisAtEnd = true;
+			Ui()->DoLabel(&TitleRect, aCommonTitle, 11.0f, TEXTALIGN_ML, TitleProps);
+		}
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		std::vector<int> vOrder;
+		vOrder.reserve(Kog.NumCommonMaps());
+		const bool HasFilter = s_aMapFilterBuf[0] != '\0';
+		for(int i = 0; i < Kog.NumCommonMaps(); i++)
+		{
+			if(HasFilter && str_find_nocase(Kog.CommonMap(i).m_aName, s_aMapFilterBuf) == nullptr)
+				continue;
+			vOrder.push_back(i);
+		}
+		if(s_KogSortMode == 1)
+		{
+			std::stable_sort(vOrder.begin(), vOrder.end(), [&](int A, int B) {
+				const int Pa = Kog.CommonMap(A).m_Points;
+				const int Pb = Kog.CommonMap(B).m_Points;
+				if(Pa != Pb)
+					return Pa > Pb;
+				return str_comp_nocase(Kog.CommonMap(A).m_aName, Kog.CommonMap(B).m_aName) < 0;
+			});
+		}
+		else if(s_KogSortMode == 2)
+		{
+			std::stable_sort(vOrder.begin(), vOrder.end(), [&](int A, int B) {
+				const int Pa = Kog.CommonMap(A).m_Points > 0 ? Kog.CommonMap(A).m_Points : 999999;
+				const int Pb = Kog.CommonMap(B).m_Points > 0 ? Kog.CommonMap(B).m_Points : 999999;
+				if(Pa != Pb)
+					return Pa < Pb;
+				return str_comp_nocase(Kog.CommonMap(A).m_aName, Kog.CommonMap(B).m_aName) < 0;
+			});
+		}
+
+		static CScrollRegion s_KogCommonScroll;
+		CScrollRegionParams CommonParams;
+		CommonParams.m_ScrollUnit = 24.0f;
+		CommonParams.m_ScrollbarMargin = 2.0f;
+		s_KogCommonScroll.Begin(&CommonList, &CommonParams);
+
+		if(vOrder.empty())
+		{
+			CUIRect EmptyLabel;
+			CommonList.HSplitTop(46.0f, &EmptyLabel, &CommonList);
+			if(s_KogCommonScroll.AddRect(EmptyLabel))
+			{
 				TextRender()->TextColor(MenuStyle::TextMuted);
-				Ui()->DoLabel(&Number, aNumber, 11.0f, TEXTALIGN_ML);
+				Ui()->DoLabel(&EmptyLabel, Kog.TeamStatusText()[0] != '\0' ? Kog.TeamStatusText() : Localize("No common unfinished maps found"), 10.5f, TEXTALIGN_MC);
+				TextRender()->TextColor(TextRender()->DefaultTextColor());
+			}
+		}
+		else
+		{
+			const float RowH = 22.0f;
+			for(int Index : vOrder)
+			{
+				const CSaguasKog::SMapEntry &Entry = Kog.CommonMap(Index);
+				CUIRect ItemRect;
+				CommonList.HSplitTop(RowH, &ItemRect, &CommonList);
+				CommonList.HSplitTop(2.0f, nullptr, &CommonList);
+				if(!s_KogCommonScroll.AddRect(ItemRect))
+					continue;
+				ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+				ItemRect.Margin(3.0f, &ItemRect);
+
+				CUIRect PtsCol, CatCol, NameCol = ItemRect;
+				NameCol.VSplitRight(58.0f, &NameCol, &PtsCol);
+				NameCol.VSplitRight(6.0f, &NameCol, nullptr);
+				NameCol.VSplitRight(102.0f, &NameCol, &CatCol);
+				NameCol.VSplitRight(6.0f, &NameCol, nullptr);
+
+				SLabelProperties NameProps;
+				NameProps.m_MaxWidth = NameCol.w;
+				NameProps.m_EllipsisAtEnd = true;
+				Ui()->DoLabel(&NameCol, Entry.m_aName, 10.5f, TEXTALIGN_ML, NameProps);
+
+				if(Entry.m_aCategory[0] != '\0')
+				{
+					const ColorRGBA CatColor = SaguasCategoryColor(Entry.m_aCategory);
+					CatCol.Draw(ColorRGBA(CatColor.r * 0.30f, CatColor.g * 0.30f, CatColor.b * 0.30f, 0.75f), IGraphics::CORNER_ALL, 2.0f);
+					TextRender()->TextColor(CatColor);
+					SLabelProperties CatProps;
+					CatProps.m_MaxWidth = CatCol.w - 4.0f;
+					CatProps.m_EllipsisAtEnd = true;
+					Ui()->DoLabel(&CatCol, Entry.m_aCategory, 9.0f, TEXTALIGN_MC, CatProps);
+					TextRender()->TextColor(TextRender()->DefaultTextColor());
+				}
+				if(Entry.m_Points > 0)
+				{
+					char aPts[24];
+					str_format(aPts, sizeof(aPts), "%d pts", Entry.m_Points);
+					TextRender()->TextColor(MenuStyle::Warning);
+					Ui()->DoLabel(&PtsCol, aPts, 10.0f, TEXTALIGN_MR);
+					TextRender()->TextColor(TextRender()->DefaultTextColor());
+				}
+			}
+		}
+		s_KogCommonScroll.End();
+		return;
+	}
+
+	// ---------- Individual profile view ----------
+	const CSaguasKog::SProfile &Prof = Kog.Profile();
+	if(Kog.Status() != CSaguasKog::EStatus::DONE || !Prof.m_Valid)
+	{
+		MainView.HSplitTop(5.0f, nullptr, &MainView);
+		CUIRect Empty;
+		MainView.HSplitTop(120.0f, &Empty, &MainView);
+		MenuStyle::PanelBorder(Empty, PanelFill, 6.0f);
+		const bool Loading = Kog.Status() == CSaguasKog::EStatus::LOADING;
+		TextRender()->TextColor(Loading ? MenuStyle::TextSecondary : MenuStyle::TextMuted);
+		Ui()->DoLabel(&Empty, Loading ? Kog.StatusText() : Localize("Enter a player name and press Search, or use My profile."), 12.0f, TEXTALIGN_MC);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+		return;
+	}
+
+	// ---------- Summary card ----------
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	CUIRect Card, CardLeft, CardMid, CardRight;
+	MainView.HSplitTop(44.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+	Card.Margin(8.0f, &Card);
+	Card.VSplitLeft(210.0f, &CardLeft, &Card);
+	Card.VSplitRight(176.0f, &CardMid, &CardRight);
+
+	char aBuf[192];
+	if(Prof.m_aCountry[0] != '\0')
+		str_format(aBuf, sizeof(aBuf), "%s [%s]", Prof.m_aName, Prof.m_aCountry);
+	else
+		str_copy(aBuf, Prof.m_aName);
+	TextRender()->TextColor(MenuStyle::Warning);
+	{
+		SLabelProperties NameProps;
+		NameProps.m_MaxWidth = CardLeft.w;
+		NameProps.m_EllipsisAtEnd = true;
+		Ui()->DoLabel(&CardLeft, aBuf, 15.0f, TEXTALIGN_ML, NameProps);
+	}
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	if(!IsKog)
+	{
+		const float Ratio = Prof.m_TotalPoints > 0 ? (float)Prof.m_Points / (float)Prof.m_TotalPoints * 100.0f : 0.0f;
+		if(Prof.m_Rank > 0)
+			str_format(aBuf, sizeof(aBuf), "%s: %d / %d (%.1f%%)  |  %s: #%d", Localize("Points"), Prof.m_Points, Prof.m_TotalPoints, Ratio, Localize("Rank"), Prof.m_Rank);
+		else
+			str_format(aBuf, sizeof(aBuf), "%s: %d / %d (%.1f%%)", Localize("Points"), Prof.m_Points, Prof.m_TotalPoints, Ratio);
+
+		CUIRect Line, BarArea, BarBg, BarFill;
+		CardMid.HSplitTop(14.0f, &Line, &BarArea);
+		TextRender()->TextColor(MenuStyle::Success);
+		Ui()->DoLabel(&Line, aBuf, 11.5f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		BarArea.HSplitTop(3.0f, nullptr, &BarArea);
+		BarArea.HSplitTop(6.0f, &BarBg, nullptr);
+		BarBg.Draw(ColorRGBA(0.10f, 0.13f, 0.20f, 0.95f), IGraphics::CORNER_ALL, 3.0f);
+		const float FillW = std::clamp(Ratio / 100.0f, 0.0f, 1.0f) * BarBg.w;
+		if(FillW >= 1.0f)
+		{
+			BarBg.VSplitLeft(FillW, &BarFill, nullptr);
+			BarFill.Draw(MenuStyle::Success, IGraphics::CORNER_ALL, 3.0f);
+		}
+
+		if(Prof.m_TeamRank > 0)
+			str_format(aBuf, sizeof(aBuf), "%s: %d pts  |  #%d", Localize("Team"), Prof.m_TeamPoints, Prof.m_TeamRank);
+		else
+			str_format(aBuf, sizeof(aBuf), "%s: %d pts", Localize("Team"), Prof.m_TeamPoints);
+		TextRender()->TextColor(MenuStyle::Link);
+		Ui()->DoLabel(&CardRight, aBuf, 11.5f, TEXTALIGN_MR);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+	else
+	{
+		if(Prof.m_Rank > 0)
+			str_format(aBuf, sizeof(aBuf), "%s: %d  |  %s: #%d", Localize("Points"), Prof.m_Points, Localize("Rank"), Prof.m_Rank);
+		else
+			str_format(aBuf, sizeof(aBuf), "%s: %d", Localize("Points"), Prof.m_Points);
+		CUIRect Line, SubLine;
+		CardMid.HSplitTop(14.0f, &Line, &CardMid);
+		TextRender()->TextColor(MenuStyle::Success);
+		Ui()->DoLabel(&Line, aBuf, 11.5f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		CardMid.HSplitTop(3.0f, nullptr, &CardMid);
+		CardMid.HSplitTop(12.0f, &SubLine, nullptr);
+		str_format(aBuf, sizeof(aBuf), "%s: %d  |  PvP: %d", Localize("Season"), Prof.m_SeasonPoints, (int)Prof.m_PvPPoints);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&SubLine, aBuf, 10.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		const int64_t Hours = Prof.m_TimeWasted / 3600;
+		const int Mins = (int)((Prof.m_TimeWasted % 3600) / 60);
+		str_format(aBuf, sizeof(aBuf), "%s: %dh %02dm", Localize("Time"), (int)Hours, Mins);
+		CUIRect Line1, Line2;
+		CardRight.HSplitTop(14.0f, &Line1, &CardRight);
+		CardRight.HSplitTop(3.0f, nullptr, &CardRight);
+		CardRight.HSplitTop(12.0f, &Line2, nullptr);
+		TextRender()->TextColor(MenuStyle::Link);
+		Ui()->DoLabel(&Line1, aBuf, 11.0f, TEXTALIGN_MR);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		str_format(aBuf, sizeof(aBuf), "%s: %d", Localize("Maps finished"), Prof.m_MapsFinished);
+		Ui()->DoLabel(&Line2, aBuf, 10.0f, TEXTALIGN_MR);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
+	// ---------- Categories and latest finishes ----------
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	CUIRect LeftCol, RightCol;
+	MainView.VSplitMid(&LeftCol, &RightCol, 6.0f);
+	MenuStyle::PanelBorder(LeftCol, PanelFill, 6.0f);
+	MenuStyle::PanelBorder(RightCol, PanelFill, 6.0f);
+	LeftCol.Margin(3.0f, &LeftCol);
+	RightCol.Margin(3.0f, &RightCol);
+
+	CUIRect LeftHeader, LeftList;
+	LeftCol.HSplitTop(20.0f, &LeftHeader, &LeftList);
+	LeftList.HSplitTop(2.0f, nullptr, &LeftList);
+	LeftHeader.Draw(HeaderBand, IGraphics::CORNER_ALL, 3.0f);
+
+	static int s_KogLeftTab = 0; // 0 = categories, 1 = teammates
+	static CButtonContainer s_aLeftTabButtons[2];
+	{
+		CUIRect CatTab = LeftHeader;
+		LeftHeader.VSplitLeft(LeftHeader.w * 0.5f, &CatTab, &LeftHeader);
+		CatTab.Margin(1.0f, &CatTab);
+		LeftHeader.Margin(1.0f, &LeftHeader);
+		if(DoButton_TabAccent(&s_aLeftTabButtons[0], Localize("Categories"), s_KogLeftTab == 0, &CatTab, IGraphics::CORNER_L, 3.0f))
+			s_KogLeftTab = 0;
+		char aTeamTab[64];
+		str_format(aTeamTab, sizeof(aTeamTab), "%s (%d)", Localize("Teammates"), Prof.m_NumTeammates);
+		if(DoButton_TabAccent(&s_aLeftTabButtons[1], aTeamTab, s_KogLeftTab == 1, &LeftHeader, IGraphics::CORNER_R, 3.0f))
+			s_KogLeftTab = 1;
+	}
+	const int LeftTab = s_KogLeftTab;
+
+	static CScrollRegion s_KogCatScroll;
+	CScrollRegionParams CatParams;
+	CatParams.m_ScrollUnit = 24.0f;
+	CatParams.m_ScrollbarMargin = 2.0f;
+	s_KogCatScroll.Begin(&LeftList, &CatParams);
+
+	if(LeftTab == 0)
+	{
+		if(IsKog)
+		{
+			const float RowH = 24.0f;
+			for(int i = 0; i < Prof.m_NumCategories; i++)
+			{
+				const CSaguasKog::SCategory &Cat = Prof.m_aCategories[i];
+				CUIRect ItemRect;
+				LeftList.HSplitTop(RowH, &ItemRect, &LeftList);
+				LeftList.HSplitTop(2.0f, nullptr, &LeftList);
+				if(!s_KogCatScroll.AddRect(ItemRect))
+					continue;
+				ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+				ItemRect.Margin(3.0f, &ItemRect);
+
+				CUIRect Line, BarArea, NameCol, StatsCol;
+				ItemRect.HSplitTop(12.0f, &Line, &BarArea);
+				Line.VSplitLeft(Line.w * 0.42f, &NameCol, &StatsCol);
+				TextRender()->TextColor(SaguasCategoryColor(Cat.m_aName));
+				Ui()->DoLabel(&NameCol, Cat.m_aName, 10.5f, TEXTALIGN_ML);
+				char aStats[64];
+				if(Cat.m_Total > 0)
+					str_format(aStats, sizeof(aStats), "%d / %d (%.1f%%)", Cat.m_Points, Cat.m_Total, 100.0f * (float)Cat.m_Points / (float)Cat.m_Total);
+				else
+					str_copy(aStats, "0 / 0");
+				TextRender()->TextColor(MenuStyle::TextSecondary);
+				Ui()->DoLabel(&StatsCol, aStats, 10.0f, TEXTALIGN_MR);
 				TextRender()->TextColor(TextRender()->DefaultTextColor());
 
-				char aName[64];
-				str_utf8_truncate(aName, sizeof(aName), Kog.Teammate(Index).m_aName, 30);
-				Ui()->DoLabel(&Name, aName, 12.0f, TEXTALIGN_ML);
+				BarArea.HSplitTop(4.0f, &BarArea, nullptr);
+				BarArea.Draw(ColorRGBA(0.10f, 0.13f, 0.20f, 0.9f), IGraphics::CORNER_ALL, 2.0f);
+				const float FillW = (Cat.m_Total > 0 ? std::clamp((float)Cat.m_Points / (float)Cat.m_Total, 0.0f, 1.0f) : 0.0f) * BarArea.w;
+				if(FillW >= 1.0f)
+				{
+					CUIRect BarFill;
+					BarArea.VSplitLeft(FillW, &BarFill, nullptr);
+					BarFill.Draw(SaguasCategoryColor(Cat.m_aName), IGraphics::CORNER_ALL, 2.0f);
+				}
+			}
+		}
+		else
+		{
+			const float RowH = 21.0f;
+			for(int i = 0; i < Prof.m_NumCategories; i++)
+			{
+				const CSaguasKog::SCategory &Cat = Prof.m_aCategories[i];
+				CUIRect ItemRect;
+				LeftList.HSplitTop(RowH, &ItemRect, &LeftList);
+				LeftList.HSplitTop(2.0f, nullptr, &LeftList);
+				if(!s_KogCatScroll.AddRect(ItemRect))
+					continue;
+				ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+				ItemRect.Margin(3.0f, &ItemRect);
 
-				char aFinishes[16];
-				str_format(aFinishes, sizeof(aFinishes), "%d", Kog.Teammate(Index).m_Finishes);
-				TextRender()->TextColor(MenuStyle::TextSecondary);
-				Ui()->DoLabel(&Finishes, aFinishes, 11.0f, TEXTALIGN_MR);
+				CUIRect NameCol, StatsCol;
+				ItemRect.VSplitLeft(ItemRect.w * 0.45f, &NameCol, &StatsCol);
+				TextRender()->TextColor(SaguasCategoryColor(Cat.m_aName));
+				Ui()->DoLabel(&NameCol, Cat.m_aName, 10.5f, TEXTALIGN_ML);
+				char aStats[64];
+				if(Cat.m_Rank > 0)
+					str_format(aStats, sizeof(aStats), "%d / %d pts (#%d)", Cat.m_Points, Cat.m_Total, Cat.m_Rank);
+				else
+					str_format(aStats, sizeof(aStats), "%d / %d pts", Cat.m_Points, Cat.m_Total);
+				TextRender()->TextColor(ColorRGBA(0.86f, 0.89f, 0.95f, 1.0f));
+				Ui()->DoLabel(&StatsCol, aStats, 10.5f, TEXTALIGN_MR);
 				TextRender()->TextColor(TextRender()->DefaultTextColor());
 			}
 		}
 	}
+	else
+	{
+		if(Prof.m_NumTeammates == 0)
+		{
+			CUIRect EmptyLabel;
+			LeftList.HSplitTop(30.0f, &EmptyLabel, &LeftList);
+			if(s_KogCatScroll.AddRect(EmptyLabel))
+			{
+				TextRender()->TextColor(MenuStyle::TextMuted);
+				Ui()->DoLabel(&EmptyLabel, Localize("No teammates found."), 10.5f, TEXTALIGN_MC);
+				TextRender()->TextColor(TextRender()->DefaultTextColor());
+			}
+		}
+		else
+		{
+			const float RowH = 21.0f;
+			for(int i = 0; i < Prof.m_NumTeammates; i++)
+			{
+				const CSaguasKog::STeammate &Mate = Prof.m_aTeammates[i];
+				CUIRect ItemRect;
+				LeftList.HSplitTop(RowH, &ItemRect, &LeftList);
+				LeftList.HSplitTop(2.0f, nullptr, &LeftList);
+				if(!s_KogCatScroll.AddRect(ItemRect))
+					continue;
+				ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+				ItemRect.Margin(3.0f, &ItemRect);
 
-	MainView.HSplitTop(10.0f, nullptr, &MainView);
-	MainView.HSplitTop(14.0f, &Label, &MainView);
-	TextRender()->TextColor(MenuStyle::TextMuted);
-	Ui()->DoLabel(&Label, Localize("Data from kog.tw"), 10.0f, TEXTALIGN_ML);
+				CUIRect NumberCol, NameCol, FinishesCol;
+				NumberCol = ItemRect;
+				NumberCol.VSplitLeft(22.0f, &NumberCol, &ItemRect);
+				ItemRect.VSplitRight(84.0f, &NameCol, &FinishesCol);
+				char aNum[16];
+				str_format(aNum, sizeof(aNum), "%d.", i + 1);
+				TextRender()->TextColor(MenuStyle::TextMuted);
+				Ui()->DoLabel(&NumberCol, aNum, 10.5f, TEXTALIGN_ML);
+				TextRender()->TextColor(TextRender()->DefaultTextColor());
+				{
+					SLabelProperties NameProps;
+					NameProps.m_MaxWidth = NameCol.w;
+					NameProps.m_EllipsisAtEnd = true;
+					Ui()->DoLabel(&NameCol, Mate.m_aName, 10.5f, TEXTALIGN_ML, NameProps);
+				}
+				char aFin[32];
+				str_format(aFin, sizeof(aFin), Localize("%d finishes"), Mate.m_Finishes);
+				TextRender()->TextColor(MenuStyle::TextSecondary);
+				Ui()->DoLabel(&FinishesCol, aFin, 10.0f, TEXTALIGN_MR);
+				TextRender()->TextColor(TextRender()->DefaultTextColor());
+			}
+		}
+	}
+	s_KogCatScroll.End();
+
+	// Right column: latest finishes
+	CUIRect RightHeader, RightList;
+	RightCol.HSplitTop(20.0f, &RightHeader, &RightList);
+	RightList.HSplitTop(2.0f, nullptr, &RightList);
+	RightHeader.Draw(HeaderBand, IGraphics::CORNER_ALL, 3.0f);
+	TextRender()->TextColor(MenuStyle::Link);
+	Ui()->DoLabel(&RightHeader, Localize("Latest finishes"), 11.5f, TEXTALIGN_MC);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	static CScrollRegion s_KogFinishScroll;
+	CScrollRegionParams FinParams;
+	FinParams.m_ScrollUnit = 24.0f;
+	FinParams.m_ScrollbarMargin = 2.0f;
+	s_KogFinishScroll.Begin(&RightList, &FinParams);
+
+	if(Prof.m_NumFinishes == 0)
+	{
+		CUIRect EmptyLabel;
+		RightList.HSplitTop(30.0f, &EmptyLabel, &RightList);
+		if(s_KogFinishScroll.AddRect(EmptyLabel))
+		{
+			TextRender()->TextColor(MenuStyle::TextMuted);
+			Ui()->DoLabel(&EmptyLabel, Localize("No recent finishes."), 10.5f, TEXTALIGN_MC);
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
+		}
+	}
+	else
+	{
+		const float RowH = 21.0f;
+		for(int i = 0; i < Prof.m_NumFinishes; i++)
+		{
+			const CSaguasKog::SFinish &Fin = Prof.m_aFinishes[i];
+			CUIRect ItemRect;
+			RightList.HSplitTop(RowH, &ItemRect, &RightList);
+			RightList.HSplitTop(2.0f, nullptr, &RightList);
+			if(!s_KogFinishScroll.AddRect(ItemRect))
+				continue;
+			ItemRect.Draw(RowFill, IGraphics::CORNER_ALL, 3.0f);
+			ItemRect.Margin(3.0f, &ItemRect);
+
+			CUIRect MapCol, TypeCol, TimeCol;
+			MapCol = ItemRect;
+			MapCol.VSplitLeft(MapCol.w * 0.44f, &MapCol, &ItemRect);
+			ItemRect.VSplitLeft(ItemRect.w * 0.5f, &TypeCol, &TimeCol);
+			{
+				SLabelProperties MapProps;
+				MapProps.m_MaxWidth = MapCol.w - 4.0f;
+				MapProps.m_EllipsisAtEnd = true;
+				Ui()->DoLabel(&MapCol, Fin.m_aMap, 10.5f, TEXTALIGN_ML, MapProps);
+			}
+			if(!IsKog)
+			{
+				TextRender()->TextColor(ColorRGBA(0.62f, 0.68f, 0.90f, 0.95f));
+				Ui()->DoLabel(&TypeCol, Fin.m_aType, 10.0f, TEXTALIGN_MC);
+			}
+			else
+			{
+				char aCount[24];
+				str_format(aCount, sizeof(aCount), "x%d", Fin.m_Count);
+				TextRender()->TextColor(MenuStyle::Warning);
+				Ui()->DoLabel(&TypeCol, aCount, 10.0f, TEXTALIGN_MC);
+			}
+			char aTime[32];
+			SaguasFormatTime(Fin.m_Time, aTime, sizeof(aTime));
+			TextRender()->TextColor(MenuStyle::Success);
+			Ui()->DoLabel(&TimeCol, aTime, 10.5f, TEXTALIGN_MR);
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
+		}
+	}
+	s_KogFinishScroll.End();
 }
