@@ -2754,6 +2754,12 @@ void CGameClient::OnPredict()
 				pDummyInputData = &m_Controls.m_aFastInput[LocalTee ^ 1];
 		}
 
+		// saguas: over-run ticks must not create predicted events, including
+		// events created from input handling before the world tick
+		const bool TempPredictEvents = m_PredictedWorld.m_WorldConfig.m_PredictEvents;
+		if(FastInputTick)
+			m_PredictedWorld.m_WorldConfig.m_PredictEvents = false;
+
 		bool DummyFirst = pInputData && pDummyInputData && pDummyChar->GetCid() < pLocalChar->GetCid();
 
 		if(DummyFirst)
@@ -2772,11 +2778,6 @@ void CGameClient::OnPredict()
 			pDummyChar->OnPredictedInput(pDummyInputData);
 
 		ApplyPreInputs(Tick, false, m_PredictedWorld);
-
-		// saguas: over-run ticks must not create predicted events
-		const bool TempPredictEvents = m_PredictedWorld.m_WorldConfig.m_PredictEvents;
-		if(FastInputTick)
-			m_PredictedWorld.m_WorldConfig.m_PredictEvents = false;
 
 		m_PredictedWorld.Tick();
 

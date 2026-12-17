@@ -1191,6 +1191,8 @@ void CSaguasMedia::OnRender()
 	if(GameClient()->m_Menus.IsActive() || GameClient()->m_GameConsole.IsActive() || GameClient()->m_Scoreboard.IsActive())
 		return;
 
+	const CScreenRect PreviousScreen = Graphics()->GetScreen();
+
 	const bool ChatActive = GameClient()->m_Chat.IsActive();
 	const float Target = ChatActive ? 1.0f : 0.0f;
 
@@ -1214,7 +1216,10 @@ void CSaguasMedia::OnRender()
 		RenderCompact(1.0f - Transition, Scale);
 
 	if(Transition <= 0.001f)
+	{
+		Graphics()->MapScreen(PreviousScreen);
 		return;
+	}
 
 	SMediaState State;
 	bool NewCover = false;
@@ -1247,6 +1252,7 @@ void CSaguasMedia::OnRender()
 		UploadCover(State);
 
 	RenderExpanded(State, Transition, Scale, ChatActive);
+	Graphics()->MapScreen(PreviousScreen);
 }
 
 void CSaguasMedia::UploadCover(const SMediaState &State)
