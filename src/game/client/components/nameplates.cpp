@@ -49,6 +49,8 @@ public:
 	int m_HookStrongWeakId;
 	float m_FontSizeHookStrongWeak;
 	bool m_ShowSaguasBadge;
+	bool m_HasSaguasBadge;
+	bool m_SaguasBadgeDynamic;
 	float m_FontSizeSaguasBadge;
 };
 
@@ -482,13 +484,24 @@ protected:
 	void Update(CGameClient &This, const CNamePlateData &Data) override
 	{
 		m_ShiftOnInvis = false;
-		m_Visible = Data.m_ShowSaguasBadge && This.m_SaguasBadge.Texture().IsValid();
+		m_Visible = false;
+		if(!Data.m_ShowSaguasBadge)
+			return;
+
+		m_ShiftOnInvis = !Data.m_SaguasBadgeDynamic;
+		m_Size = vec2(Data.m_FontSizeSaguasBadge, Data.m_FontSizeSaguasBadge);
+		m_Visible = Data.m_HasSaguasBadge && This.m_SaguasBadge.Texture().IsValid();
 		if(!m_Visible)
 			return;
 
-		m_Size = vec2(Data.m_FontSizeSaguasBadge, Data.m_FontSizeSaguasBadge);
 		m_Texture = This.m_SaguasBadge.Texture();
 		m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, Data.m_Color.a);
+	}
+	void Render(CGameClient &This, vec2 Pos) const override
+	{
+		Pos.x += (float)g_Config.m_ClSaguasBadgeNameplateOffsetX;
+		Pos.y += (float)g_Config.m_ClSaguasBadgeNameplateOffsetY;
+		CNamePlatePartIcon::Render(This, Pos);
 	}
 
 public:
@@ -673,8 +686,10 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	Data.m_ShowClientId = Data.m_ShowName && (g_Config.m_Debug || g_Config.m_ClNamePlatesIds);
 	Data.m_FontSize = 18.0f + 20.0f * g_Config.m_ClNamePlatesSize / 100.0f;
 	Data.m_ShowSaguasBadge = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeNameplate &&
-				 GameClient()->m_SaguasBadge.IsClient(pPlayerInfo->m_ClientId);
-	Data.m_FontSizeSaguasBadge = Data.m_FontSize * 0.9f;
+				 (pPlayerInfo->m_Local ? g_Config.m_ClSaguasBadgeAboveSelf : g_Config.m_ClNamePlates);
+	Data.m_HasSaguasBadge = GameClient()->m_SaguasBadge.IsClient(pPlayerInfo->m_ClientId);
+	Data.m_SaguasBadgeDynamic = g_Config.m_ClSaguasBadgeNameplateDynamic;
+	Data.m_FontSizeSaguasBadge = 18.0f + 20.0f * g_Config.m_ClSaguasBadgeNameplateSize / 100.0f;
 
 	Data.m_ClientId = pPlayerInfo->m_ClientId;
 	Data.m_ClientIdSeparateLine = g_Config.m_ClNamePlatesIdsSeparateLine;
@@ -795,7 +810,7 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
 }
 
-void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
+void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy, bool BadgePreview)
 {
 	const float FontSize = 18.0f + 20.0f * g_Config.m_ClNamePlatesSize / 100.0f;
 	const float FontSizeClan = 18.0f + 20.0f * g_Config.m_ClNamePlatesClanSize / 100.0f;
@@ -806,25 +821,27 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 	CNamePlateData Data;
 
 	Data.m_InGame = false;
-	Data.m_Color = g_Config.m_ClNamePlatesTeamcolors ? GameClient()->GetDDTeamColor(13, 0.75f) : TextRender()->DefaultTextColor();
+	Data.m_Color = !BadgePreview && g_Config.m_ClNamePlatesTeamcolors ? GameClient()->GetDDTeamColor(13, 0.75f) : TextRender()->DefaultTextColor();
 	Data.m_Color.a = 1.0f;
 
-	Data.m_ShowName = g_Config.m_ClNamePlates || g_Config.m_ClNamePlatesOwn;
+	Data.m_ShowName = BadgePreview || g_Config.m_ClNamePlates || g_Config.m_ClNamePlatesOwn;
 	const char *pName = Dummy == 0 ? Client()->PlayerName() : Client()->DummyName();
 	str_copy(Data.m_aName, str_utf8_skip_whitespaces(pName));
 	str_utf8_trim_right(Data.m_aName);
 	Data.m_FontSize = FontSize;
 	Data.m_ShowSaguasBadge = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeNameplate;
-	Data.m_FontSizeSaguasBadge = Data.m_FontSize * 0.9f;
+	Data.m_HasSaguasBadge = true;
+	Data.m_SaguasBadgeDynamic = g_Config.m_ClSaguasBadgeNameplateDynamic;
+	Data.m_FontSizeSaguasBadge = 18.0f + 20.0f * g_Config.m_ClSaguasBadgeNameplateSize / 100.0f;
 
-	Data.m_ShowFriendMark = Data.m_ShowName && g_Config.m_ClNamePlatesFriendMark;
+	Data.m_ShowFriendMark = !BadgePreview && Data.m_ShowName && g_Config.m_ClNamePlatesFriendMark;
 
-	Data.m_ShowClientId = Data.m_ShowName && (g_Config.m_Debug || g_Config.m_ClNamePlatesIds);
+	Data.m_ShowClientId = !BadgePreview && Data.m_ShowName && (g_Config.m_Debug || g_Config.m_ClNamePlatesIds);
 	Data.m_ClientId = Dummy;
 	Data.m_ClientIdSeparateLine = g_Config.m_ClNamePlatesIdsSeparateLine;
 	Data.m_FontSizeClientId = Data.m_ClientIdSeparateLine ? (18.0f + 20.0f * g_Config.m_ClNamePlatesIdsSize / 100.0f) : Data.m_FontSize;
 
-	Data.m_ShowClan = Data.m_ShowName && g_Config.m_ClNamePlatesClan;
+	Data.m_ShowClan = !BadgePreview && Data.m_ShowName && g_Config.m_ClNamePlatesClan;
 	const char *pClan = Dummy == 0 ? g_Config.m_PlayerClan : g_Config.m_ClDummyClan;
 	str_copy(Data.m_aClan, str_utf8_skip_whitespaces(pClan));
 	str_utf8_trim_right(Data.m_aClan);
@@ -832,22 +849,22 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 		str_copy(Data.m_aClan, "Clan Name");
 	Data.m_FontSizeClan = FontSizeClan;
 
-	Data.m_ShowDirection = g_Config.m_ClShowDirection != 0 ? true : false;
-	Data.m_DirLeft = Data.m_DirJump = Data.m_DirRight = true;
+	Data.m_ShowDirection = !BadgePreview && g_Config.m_ClShowDirection != 0 ? true : false;
+	Data.m_DirLeft = Data.m_DirJump = Data.m_DirRight = !BadgePreview;
 	Data.m_FontSizeDirection = FontSizeDirection;
 
 	Data.m_FontSizeHookStrongWeak = FontSizeHookStrongWeak;
 	Data.m_HookStrongWeakId = Data.m_ClientId;
-	Data.m_ShowHookStrongWeakId = g_Config.m_ClNamePlatesStrong == 2;
+	Data.m_ShowHookStrongWeakId = !BadgePreview && g_Config.m_ClNamePlatesStrong == 2;
 	if(Dummy == g_Config.m_ClDummy)
 	{
 		Data.m_HookStrongWeakState = EHookStrongWeakState::NEUTRAL;
-		Data.m_ShowHookStrongWeak = Data.m_ShowHookStrongWeakId;
+		Data.m_ShowHookStrongWeak = !BadgePreview && Data.m_ShowHookStrongWeakId;
 	}
 	else
 	{
 		Data.m_HookStrongWeakState = Data.m_HookStrongWeakId == 2 ? EHookStrongWeakState::STRONG : EHookStrongWeakState::WEAK;
-		Data.m_ShowHookStrongWeak = g_Config.m_ClNamePlatesStrong > 0;
+		Data.m_ShowHookStrongWeak = !BadgePreview && g_Config.m_ClNamePlatesStrong > 0;
 	}
 
 	CTeeRenderInfo TeeRenderInfo;
@@ -894,7 +911,8 @@ void CNamePlates::OnRender()
 	if(IVideo::Current())
 		ShowDirection = g_Config.m_ClVideoShowDirection;
 #endif
-	if(!g_Config.m_ClNamePlates && !g_Config.m_ClNamePlatesOwn && ShowDirection == 0)
+	const bool ShowOwnBadge = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeNameplate && g_Config.m_ClSaguasBadgeAboveSelf;
+	if(!g_Config.m_ClNamePlates && !g_Config.m_ClNamePlatesOwn && ShowDirection == 0 && !ShowOwnBadge)
 		return;
 
 	for(int i = 0; i < MAX_CLIENTS; i++)

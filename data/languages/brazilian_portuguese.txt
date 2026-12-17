@@ -2899,6 +2899,30 @@ Show above heads
 Badge shown for players using this client.
 == Selo exibido para jogadores que usam este client.
 
+Vertical badge offset
+== Deslocamento vertical do emblema no nome
+
+Horizontal badge offset
+== Deslocamento horizontal do emblema no nome
+
+Name plate badge size
+== Tamanho do emblema no nome
+
+Scoreboard badge size
+== Tamanho do emblema no placar
+
+Dynamic badge position
+== Posição dinâmica do emblema
+
+Show your badge above yourself
+== Mostrar seu emblema acima de você
+
+Show badges in name plates
+== Mostrar emblemas nos nomes
+
+Show badges in the scoreboard
+== Mostrar insígnias no placar
+
 
 Twitch
 == Twitch

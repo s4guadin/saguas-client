@@ -12,9 +12,13 @@
 
 void CSaguasBadge::OnInit()
 {
-	g_Config.m_ClSaguasBadge = 1;
-	g_Config.m_ClSaguasBadgeScoreboard = 1;
-	g_Config.m_ClSaguasBadgeNameplate = 0;
+	if(g_Config.m_SgBadgeSettingsVersion < 1)
+	{
+		// Older builds forced the name plate badge off; start existing configs with the new default.
+		if(g_Config.m_ClSaguasBadgeNameplate == 0)
+			g_Config.m_ClSaguasBadgeNameplate = 1;
+		g_Config.m_SgBadgeSettingsVersion = 1;
+	}
 	m_Texture = Graphics()->LoadTexture("saguas_badge.png", IStorage::TYPE_ALL);
 }
 
@@ -22,10 +26,6 @@ void CSaguasBadge::OnUpdate()
 {
 	if(g_Config.m_ClSaguasBadge != 1)
 		g_Config.m_ClSaguasBadge = 1;
-	if(g_Config.m_ClSaguasBadgeScoreboard != 1)
-		g_Config.m_ClSaguasBadgeScoreboard = 1;
-	if(g_Config.m_ClSaguasBadgeNameplate != 0)
-		g_Config.m_ClSaguasBadgeNameplate = 0;
 }
 
 void CSaguasBadge::OnShutdown()

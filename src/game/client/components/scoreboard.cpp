@@ -852,7 +852,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				const bool ShowSaguasBadge = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeScoreboard &&
 							     GameClient()->m_SaguasBadge.IsClient(pInfo->m_ClientId) &&
 							     GameClient()->m_SaguasBadge.Texture().IsValid();
-				const float SaguasBadgeSize = FontSize * 1.25f;
+				const float SaguasBadgeSize = FontSize * (0.8f + 0.45f * g_Config.m_ClSaguasBadgeScoreboardSize / 100.0f);
 				const float SaguasBadgeGap = 3.0f;
 				const float NameMaxWidth = ShowSaguasBadge ? std::max(0.0f, NameLength - SaguasBadgeSize - SaguasBadgeGap) : NameLength;
 

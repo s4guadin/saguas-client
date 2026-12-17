@@ -17,6 +17,7 @@
 #include <game/localization.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -73,6 +74,146 @@ namespace
 		case SG_INPUTS_NEXT: *pValue = 100; break;
 		default: break;
 		}
+	}
+
+	void SaguasToggleRow(CUi *pUi, ITextRender *pTextRender, const void *pId, const CUIRect *pRect, const char *pLabel, int *pValue, bool Enabled)
+	{
+		CUIRect Card = *pRect;
+		if(Enabled && pUi->DoButtonLogic(pId, *pValue, &Card, BUTTONFLAG_LEFT))
+			*pValue = *pValue ? 0 : 1;
+
+		const bool On = *pValue != 0;
+		const bool Hovered = Enabled && (pUi->HotItem() == pId || pUi->CheckActiveItem(pId));
+		MenuStyle::PanelBorder(Card, Hovered ? ColorRGBA(0.10f, 0.14f, 0.22f, 0.97f) : MenuStyle::SurfaceElevated, 6.0f);
+
+		CUIRect Bar = Card;
+		Bar.x += 1.0f;
+		Bar.w = 3.0f;
+		Bar.y += 6.0f;
+		Bar.h = std::max(0.0f, Bar.h - 12.0f);
+		const ColorRGBA BarColor = !Enabled ? ColorRGBA(0.14f, 0.18f, 0.27f, 0.7f) : (On ? MenuStyle::Accent : MenuStyle::Border);
+		Bar.Draw(BarColor, IGraphics::CORNER_ALL, 1.5f);
+
+		constexpr float SwitchW = 32.0f;
+		constexpr float SwitchH = 16.0f;
+		CUIRect Switch;
+		Switch.w = SwitchW;
+		Switch.h = SwitchH;
+		Switch.x = Card.x + Card.w - 10.0f - SwitchW;
+		Switch.y = Card.y + (Card.h - SwitchH) / 2.0f;
+
+		CUIRect Label = Card;
+		Label.x += 13.0f;
+		Label.w = std::max(0.0f, Switch.x - Label.x - 6.0f);
+		if(!Enabled)
+			pTextRender->TextColor(MenuStyle::TextMuted);
+		else if(!On)
+			pTextRender->TextColor(MenuStyle::TextSecondary);
+		pUi->DoLabel(&Label, pLabel, 11.5f, TEXTALIGN_ML);
+		pTextRender->TextColor(pTextRender->DefaultTextColor());
+
+		ColorRGBA TrackColor = On ? MenuStyle::Accent : ColorRGBA(0.20f, 0.25f, 0.35f, 0.95f);
+		if(!Enabled)
+			TrackColor.a *= 0.45f;
+		Switch.Draw(TrackColor, IGraphics::CORNER_ALL, SwitchH / 2.0f);
+
+		const float KnobSize = SwitchH - 4.0f;
+		CUIRect Knob;
+		Knob.w = KnobSize;
+		Knob.h = KnobSize;
+		Knob.x = On ? Switch.x + Switch.w - KnobSize - 2.0f : Switch.x + 2.0f;
+		Knob.y = Switch.y + 2.0f;
+		Knob.Draw(Enabled ? ColorRGBA(0.96f, 0.97f, 1.0f, 1.0f) : ColorRGBA(0.56f, 0.61f, 0.70f, 0.75f), IGraphics::CORNER_ALL, KnobSize / 2.0f);
+	}
+
+	void SaguasSliderRow(CUi *pUi, ITextRender *pTextRender, const void *pId, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, bool Enabled)
+	{
+		CUIRect Card = *pRect;
+		CUIRect Track;
+		Track.x = Card.x + 14.0f;
+		Track.w = std::max(0.0f, Card.w - 28.0f);
+		Track.h = 4.0f;
+		Track.y = Card.y + Card.h - 11.0f;
+
+		constexpr float KnobDiameter = 10.0f;
+		constexpr float KnobRadius = KnobDiameter / 2.0f;
+		float Rel = Max > Min ? (float)(*pValue - Min) / (float)(Max - Min) : 0.0f;
+		Rel = std::clamp(Rel, 0.0f, 1.0f);
+
+		if(Enabled)
+		{
+			CUIRect Hit = Track;
+			Hit.y -= 9.0f;
+			Hit.h += 18.0f;
+			const bool Inside = pUi->MouseHovered(&Hit);
+			bool Grabbed = false;
+			if(pUi->CheckActiveItem(pId))
+			{
+				if(pUi->MouseButton(0))
+					Grabbed = true;
+				else
+					pUi->SetActiveItem(nullptr);
+			}
+			else if(Inside && pUi->MouseButtonClicked(0))
+			{
+				pUi->SetActiveItem(pId);
+				Grabbed = true;
+			}
+			if(Inside && !pUi->MouseButton(0))
+				pUi->SetHotItem(pId);
+
+			if(Grabbed)
+			{
+				const float TravelMin = Track.x + KnobRadius;
+				const float TravelMax = Track.x + Track.w - KnobRadius;
+				const float NewRel = TravelMax > TravelMin ? std::clamp((pUi->MouseX() - TravelMin) / (TravelMax - TravelMin), 0.0f, 1.0f) : 0.0f;
+				*pValue = std::clamp(Min + (int)std::lround(NewRel * (float)(Max - Min)), Min, Max);
+				Rel = Max > Min ? (float)(*pValue - Min) / (float)(Max - Min) : 0.0f;
+			}
+		}
+
+		const bool Hovered = Enabled && (pUi->HotItem() == pId || pUi->CheckActiveItem(pId));
+		MenuStyle::PanelBorder(Card, Hovered ? ColorRGBA(0.075f, 0.10f, 0.155f, 0.97f) : MenuStyle::Surface, 6.0f);
+
+		CUIRect LabelRow = Card;
+		LabelRow.x += 12.0f;
+		LabelRow.w = std::max(0.0f, LabelRow.w - 24.0f);
+		LabelRow.y += 5.0f;
+		LabelRow.h = 12.0f;
+
+		if(Enabled)
+			pTextRender->TextColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+		else
+			pTextRender->TextColor(MenuStyle::TextMuted);
+		pUi->DoLabel(&LabelRow, pLabel, 11.0f, TEXTALIGN_ML);
+
+		char aValue[16];
+		str_format(aValue, sizeof(aValue), "%d", *pValue);
+		pTextRender->TextColor(Enabled ? MenuStyle::TextSecondary : MenuStyle::TextMuted);
+		pUi->DoLabel(&LabelRow, aValue, 11.0f, TEXTALIGN_MR);
+		pTextRender->TextColor(pTextRender->DefaultTextColor());
+
+		Track.Draw(ColorRGBA(0.17f, 0.22f, 0.32f, 0.9f), IGraphics::CORNER_ALL, 2.0f);
+		const float KnobCenterX = Track.x + KnobRadius + (Track.w - KnobDiameter) * Rel;
+		const float FillWidth = std::max(0.0f, KnobCenterX - Track.x);
+		if(FillWidth > 0.0f)
+		{
+			CUIRect Fill = Track;
+			Fill.w = FillWidth;
+			ColorRGBA FillColor = MenuStyle::Accent;
+			if(!Enabled)
+				FillColor.a *= 0.35f;
+			Fill.Draw(FillColor, IGraphics::CORNER_ALL, 2.0f);
+		}
+
+		CUIRect Knob;
+		Knob.w = KnobDiameter;
+		Knob.h = KnobDiameter;
+		Knob.x = KnobCenterX - Knob.w / 2.0f;
+		Knob.y = Track.y + Track.h / 2.0f - Knob.h / 2.0f;
+		Knob.Draw(ColorRGBA(0.02f, 0.03f, 0.06f, 0.85f), IGraphics::CORNER_ALL, Knob.w / 2.0f);
+		Knob.Margin(1.0f, &Knob);
+		Knob.Draw(Enabled ? ColorRGBA(0.95f, 0.96f, 1.0f, 1.0f) : ColorRGBA(0.55f, 0.60f, 0.70f, 0.75f), IGraphics::CORNER_ALL, Knob.w / 2.0f);
 	}
 } // namespace
 
@@ -356,29 +497,40 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect MainView)
 
 void CMenus::RenderSettingsSaguasBadge(CUIRect MainView)
 {
-	CUIRect Card, Status, Info, Dot;
+	CUIRect PreviewCard, Row, LeftCell, RightCell;
 
 	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("Client badge"), Localize("Badge shown for players using this client."));
 
-	MainView.HSplitTop(60.0f, &Card, &MainView);
-	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
-	Card.Margin(12.0f, &Card);
+	MainView.HSplitTop(92.0f, &PreviewCard, &MainView);
+	MenuStyle::PanelBorder(PreviewCard, ColorRGBA(0.045f, 0.06f, 0.10f, 0.94f), 6.0f);
 
-	Card.HSplitTop(18.0f, &Status, &Card);
-	Dot = Status;
-	Dot.VSplitLeft(11.0f, &Dot, &Status);
-	Dot.w = 6.0f;
-	Dot.h = 6.0f;
-	Dot.x += 2.0f;
-	Dot.y += 6.0f;
-	Dot.Draw(MenuStyle::Success, IGraphics::CORNER_ALL, 3.0f);
-	Ui()->DoLabel(&Status, Localize("Always active"), 13.0f, TEXTALIGN_ML);
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Row, &MainView);
+	Row.VSplitMid(&LeftCell, &RightCell, 10.0f);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboard, &LeftCell, Localize("Show badges in the scoreboard"), &g_Config.m_ClSaguasBadgeScoreboard, true);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplate, &RightCell, Localize("Show badges in name plates"), &g_Config.m_ClSaguasBadgeNameplate, true);
 
-	Card.HSplitTop(2.0f, nullptr, &Card);
-	Card.HSplitTop(16.0f, &Info, &Card);
-	TextRender()->TextColor(MenuStyle::TextSecondary);
-	Ui()->DoLabel(&Info, Localize("Shown in the leaderboard only."), 11.0f, TEXTALIGN_ML);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Row, &MainView);
+	Row.VSplitMid(&LeftCell, &RightCell, 10.0f);
+	const bool NamePlateBadgeOn = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeNameplate;
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeAboveSelf, &LeftCell, Localize("Show your badge above yourself"), &g_Config.m_ClSaguasBadgeAboveSelf, NamePlateBadgeOn);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateDynamic, &RightCell, Localize("Dynamic badge position"), &g_Config.m_ClSaguasBadgeNameplateDynamic, NamePlateBadgeOn);
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboardSize, &Row, Localize("Scoreboard badge size"), &g_Config.m_ClSaguasBadgeScoreboardSize, -50, 100, g_Config.m_ClSaguasBadgeScoreboard != 0);
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateSize, &Row, Localize("Name plate badge size"), &g_Config.m_ClSaguasBadgeNameplateSize, -50, 100, NamePlateBadgeOn);
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetX, &Row, Localize("Horizontal badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetX, -400, 400, NamePlateBadgeOn);
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetY, &Row, Localize("Vertical badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetY, -400, 400, NamePlateBadgeOn);
+
+	GameClient()->m_NamePlates.RenderNamePlatePreview(vec2(PreviewCard.x + PreviewCard.w / 2.0f, PreviewCard.y + PreviewCard.h / 2.0f - 16.0f), 0, true);
 }
 
 void CMenus::RenderSettingsSaguasTwitch(CUIRect MainView)
