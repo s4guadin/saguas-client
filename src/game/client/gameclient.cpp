@@ -149,6 +149,7 @@ void CGameClient::OnConsoleInit()
 					      &m_SaguasBadge,
 					      &m_SaguasKog,
 					      &m_SaguasMedia,
+					      &m_SaguasPresence,
 					      &m_SaguasScreen,
 					      &m_SaguasTwitch,
 					      &m_Particles.m_RenderExtra,

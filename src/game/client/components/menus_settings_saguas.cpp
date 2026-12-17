@@ -652,6 +652,10 @@ void CMenus::RenderSettingsSaguasBadge(CUIRect MainView)
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeAboveSelf, &LeftCell, Localize("Show your badge above yourself"), &g_Config.m_ClSaguasBadgeAboveSelf, NamePlateBadgeOn);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateDynamic, &RightCell, Localize("Dynamic badge position"), &g_Config.m_ClSaguasBadgeNameplateDynamic, NamePlateBadgeOn);
 
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Row, &MainView);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPresence, &Row, Localize("Show Saguas users per server in the server browser"), &g_Config.m_SgPresence, true);
+
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
 	MainView.HSplitTop(36.0f, &Row, &MainView);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboardSize, &Row, Localize("Scoreboard badge size"), &g_Config.m_ClSaguasBadgeScoreboardSize, -50, 100, g_Config.m_ClSaguasBadgeScoreboard != 0);

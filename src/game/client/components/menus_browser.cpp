@@ -11,6 +11,7 @@
 #include <engine/font_icons.h>
 #include <engine/friends.h>
 #include <engine/gfx/image_manipulation.h>
+#include <engine/graphics.h>
 #include <engine/keys.h>
 #include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
@@ -38,6 +39,20 @@ static ColorRGBA PlayerBackgroundColor(bool Friend, bool Clan, bool Afk, bool In
 	else
 		i = 2;
 	return (Afk ? COLORS_AFK[i] : COLORS[i]).WithAlpha(0.3f + (Inside ? 0.15f : 0.0f) + (InSelectedServer ? 0.12f : 0.0f));
+}
+
+static void RenderSaguasPresenceBadge(IGraphics *pGraphics, IGraphics::CTextureHandle Texture, const CUIRect &Rect)
+{
+	if(!Texture.IsValid())
+		return;
+	pGraphics->WrapClamp();
+	pGraphics->TextureSet(Texture);
+	pGraphics->QuadsBegin();
+	pGraphics->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	IGraphics::CQuadItem QuadItem(Rect.x, Rect.y, Rect.w, Rect.h);
+	pGraphics->QuadsDrawTL(&QuadItem, 1);
+	pGraphics->QuadsEnd();
+	pGraphics->WrapNormal();
 }
 
 template<size_t N>
@@ -91,6 +106,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		COL_GAMETYPE,
 		COL_MAP,
 		COL_FRIENDS,
+		COL_SAGUAS,
 		COL_PLAYERS,
 		COL_PING,
 	};
@@ -110,6 +126,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		UI_ELEM_PLAYERS,
 		UI_ELEM_FRIEND_ICON,
 		UI_ELEM_PING,
+		UI_ELEM_SAGUAS,
 		UI_ELEM_KEY_ICON,
 		NUM_UI_ELEMS,
 	};
@@ -125,6 +142,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		{COL_GAMETYPE, IServerBrowser::SORT_GAMETYPE, Localizable("Type"), 1, 50.0f, {0}},
 		{COL_MAP, IServerBrowser::SORT_MAP, Localizable("Map"), 1, 120.0f + (Headers.w - 480) / 8, {0}},
 		{COL_FRIENDS, IServerBrowser::SORT_NUMFRIENDS, "", 1, ClickableIconSpace, {0}},
+		{COL_SAGUAS, -1, "", 1, 34.0f, {0}},
 		{COL_PLAYERS, IServerBrowser::SORT_NUMPLAYERS, Localizable("Players"), 1, 60.0f, {0}},
 		{-1, -1, "", 1, 4.0f, {0}},
 		{COL_PING, IServerBrowser::SORT_PING, Localizable("Ping"), 1, 40.0f, {0}},
@@ -197,6 +215,15 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			Ui()->DoLabel(&Col.m_Rect, FontIcon::STAR, 14.0f, TEXTALIGN_MC);
 			TextRender()->SetRenderFlags(0);
 			TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+		}
+		else if(Col.m_Id == COL_SAGUAS && g_Config.m_SgPresence && GameClient()->m_SaguasBadge.Texture().IsValid())
+		{
+			CUIRect Badge;
+			Badge.w = 13.0f;
+			Badge.h = 13.0f;
+			Badge.x = Col.m_Rect.x + (Col.m_Rect.w - Badge.w) / 2.0f;
+			Badge.y = Col.m_Rect.y + (Col.m_Rect.h - Badge.h) / 2.0f;
+			RenderSaguasPresenceBadge(Graphics(), GameClient()->m_SaguasBadge.Texture(), Badge);
 		}
 	}
 
@@ -435,6 +462,25 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 						TextRender()->TextColor(0.94f, 0.8f, 0.8f, 1.0f);
 						Ui()->DoLabel(&Button, aTemp, 9.0f, TEXTALIGN_MC);
 						TextRender()->TextColor(TextRender()->DefaultTextColor());
+					}
+				}
+			}
+			else if(Id == COL_SAGUAS)
+			{
+				if(g_Config.m_SgPresence)
+				{
+					const CSaguasPresence::SServer *pPresence = GameClient()->m_SaguasPresence.FindServer(pItem->m_aAddresses, pItem->m_NumAddresses);
+					if(pPresence != nullptr && pPresence->m_Count > 0)
+					{
+						CUIRect Icon, CountLabel;
+						Button.VMargin(2.0f, &Button);
+						Button.VSplitLeft(Button.h, &Icon, &CountLabel);
+						CountLabel.VSplitLeft(2.0f, nullptr, &CountLabel);
+						RenderSaguasPresenceBadge(Graphics(), GameClient()->m_SaguasBadge.Texture(), Icon);
+						str_format(aTemp, sizeof(aTemp), "%d", pPresence->m_Count);
+						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_SAGUAS), &CountLabel, aTemp, FontSize, TEXTALIGN_ML);
+						Ui()->DoButtonLogic(&pItem->m_aName, 0, &Button, BUTTONFLAG_NONE);
+						Ui()->DoToolTip(&pItem->m_aName, &Button, pPresence->m_aTooltip, 320.0f);
 					}
 				}
 			}
@@ -1172,7 +1218,7 @@ void CMenus::RenderServerbrowserInfo(CUIRect View)
 	const float FontSize = (RowHeight - 4.0f) * CUi::ms_FontmodHeight; // based on DoButton_CheckBox
 
 	CUIRect ServerDetails, Scoreboard;
-	View.HSplitTop(4.0f * 15.0f + RowHeight + 2.0f * 5.0f + 2.0f * 2.0f, &ServerDetails, &Scoreboard);
+	View.HSplitTop(5.0f * 15.0f + RowHeight + 2.0f * 5.0f + 2.0f * 2.0f, &ServerDetails, &Scoreboard);
 
 	if(pSelectedServer)
 	{
@@ -1264,6 +1310,33 @@ void CMenus::RenderServerbrowserInfo(CUIRect View)
 		FormatServerbrowserPing(aPingLabel, pSelectedServer);
 		RightColumn.HSplitTop(15.0f, &Row, &RightColumn);
 		Ui()->DoLabel(&Row, aPingLabel, FontSize, TEXTALIGN_ML, PingLabelProps);
+
+		LeftColumn.HSplitTop(15.0f, &Row, &LeftColumn);
+		Ui()->DoLabel(&Row, Localize("Saguas users"), FontSize, TEXTALIGN_ML);
+
+		RightColumn.HSplitTop(15.0f, &Row, &RightColumn);
+		const CSaguasPresence::SServer *pPresence = g_Config.m_SgPresence ? GameClient()->m_SaguasPresence.FindServer(pSelectedServer->m_aAddresses, pSelectedServer->m_NumAddresses) : nullptr;
+		if(pPresence != nullptr && pPresence->m_Count > 0)
+		{
+			CUIRect Badge, CountLabel;
+			Badge = Row;
+			Badge.w = Badge.h - 2.0f;
+			Badge.h = Badge.w;
+			Badge.y += 1.0f;
+			CountLabel = Row;
+			CountLabel.x += Badge.w + 2.0f;
+			CountLabel.w -= Badge.w + 2.0f;
+			RenderSaguasPresenceBadge(Graphics(), GameClient()->m_SaguasBadge.Texture(), Badge);
+			char aCount[16];
+			str_format(aCount, sizeof(aCount), "%d", pPresence->m_Count);
+			Ui()->DoLabel(&CountLabel, aCount, FontSize, TEXTALIGN_ML);
+			Ui()->DoButtonLogic(&pSelectedServer->m_aAddress, 0, &Row, BUTTONFLAG_NONE);
+			Ui()->DoToolTip(&pSelectedServer->m_aAddress, &Row, pPresence->m_aTooltip, 320.0f);
+		}
+		else
+		{
+			Ui()->DoLabel(&Row, "0", FontSize, TEXTALIGN_ML);
+		}
 
 		RenderServerbrowserInfoScoreboard(Scoreboard, pSelectedServer);
 	}

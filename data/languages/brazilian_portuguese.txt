@@ -3188,3 +3188,12 @@ You were moved or a block changed!
 [SAGUAS] While tabbed out '%s' tagged you.
 == [SAGUAS] Enquanto tabulado '%s' marcou você.
 
+Saguas users
+== Usuários do Saguas
+
+Saguas users (%d): %s
+== Usuários do Saguas (%d): %s
+
+Show Saguas users per server in the server browser
+== Mostrar usuários do Saguas por servidor na lista de servidores
+

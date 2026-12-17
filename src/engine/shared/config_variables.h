@@ -84,6 +84,7 @@ MACRO_CONFIG_INT(SgScreenRatioMode, sg_screen_ratio_mode, 0, 0, 1, CFGFLAG_CLIEN
 MACRO_CONFIG_INT(SgScreenRatio, sg_screen_ratio, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Screen aspect ratio scale in percent (100 = native)")
 MACRO_CONFIG_INT(SgSettingsTab, sg_settings_tab, 0, 0, 5, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Selected Saguas settings tab (0 = input, 1 = badge, 2 = Twitch, 3 = KoG, 4 = screen, 5 = alerts)")
 MACRO_CONFIG_INT(SgMapStats, sg_mapstats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Record map statistics, personal records and show the completion screen")
+MACRO_CONFIG_INT(SgPresence, sg_presence, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Saguas users per server in the server browser and announce this client on the presence relay")
 #if defined(CONF_PLATFORM_ANDROID) || defined(CONF_PLATFORM_IOS)
 MACRO_CONFIG_INT(ClTouchControls, cl_touch_controls, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable ingame touch controls")
 #else

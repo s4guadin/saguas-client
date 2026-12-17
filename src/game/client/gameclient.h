@@ -66,6 +66,7 @@
 #include "components/saguas_kog.h"
 #include "components/saguas_mapstats.h"
 #include "components/saguas_media.h"
+#include "components/saguas_presence.h"
 #include "components/saguas_screen.h"
 #include "components/saguas_twitch.h"
 #include "components/scoreboard.h"
@@ -194,6 +195,7 @@ public:
 	CSaguasKog m_SaguasKog;
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
+	CSaguasPresence m_SaguasPresence;
 	CSaguasScreen m_SaguasScreen;
 	CSaguasTwitch m_SaguasTwitch;
 	CFreezeBars m_FreezeBars;

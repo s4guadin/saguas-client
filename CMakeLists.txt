@@ -2753,6 +2753,8 @@ if(CLIENT)
     components/saguas_media.cpp
     components/saguas_media.h
     components/saguas_media_winrt.h
+    components/saguas_presence.cpp
+    components/saguas_presence.h
     components/saguas_screen.cpp
     components/saguas_screen.h
     components/saguas_twitch.cpp
