@@ -145,6 +145,7 @@ void CGameClient::OnConsoleInit()
 					      &m_MapLayersForeground,
 					      &m_Particles.m_RenderExplosions,
 					      &m_NamePlates,
+					      &m_SaguasAlerts,
 					      &m_SaguasBadge,
 					      &m_SaguasKog,
 					      &m_SaguasMedia,

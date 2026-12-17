@@ -11,6 +11,7 @@
 
 #include <engine/editor.h>
 #include <engine/graphics.h>
+#include <engine/kernel.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
 #include <engine/shared/csv.h>
@@ -51,6 +52,12 @@ void CChat::CLine::Reset(CChat &This)
 CChat::CChat()
 {
 	m_Mode = MODE_NONE;
+	m_TaggedWhileTabbed = false;
+	m_TaggedWhileTabbedCount = 0;
+	m_PrevWindowActive = true;
+	m_aLastTaggedPlayer[0] = '\0';
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		m_aLastAfkReplyTime[i] = 0;
 
 	m_Input.SetCalculateOffsetCallback([this]() { return m_IsInputCensored; });
 	m_Input.SetDisplayTextCallback([this](char *pStr, size_t NumChars) {
@@ -148,6 +155,12 @@ void CChat::Reset()
 	m_ServerCommandsNeedSorting = false;
 	m_aCurrentInputText[0] = '\0';
 	DisableMode();
+	m_TaggedWhileTabbed = false;
+	m_TaggedWhileTabbedCount = 0;
+	m_PrevWindowActive = true;
+	m_aLastTaggedPlayer[0] = '\0';
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		m_aLastAfkReplyTime[i] = 0;
 	m_vServerCommands.clear();
 	std::fill(std::begin(m_aLastSoundPlayed), std::end(m_aLastSoundPlayed), 0);
 }
@@ -865,6 +878,45 @@ int CChat::AddLine(int ClientId, int Team, const char *pLine, const std::optiona
 		}
 	}
 
+	// SAGUAS: detect tags while tabbed out for AFK auto-reply and return notice
+	if(Highlighted && Client()->State() != IClient::STATE_DEMOPLAYBACK && CurrentLine.m_ClientId >= 0 && CurrentLine.m_ClientId < MAX_CLIENTS)
+	{
+		const int SenderId = CurrentLine.m_ClientId;
+		const bool IsLocal = SenderId == GameClient()->m_aLocalIds[0] || SenderId == GameClient()->m_aLocalIds[1];
+		IEngineGraphics *pGraphics = Kernel()->RequestInterface<IEngineGraphics>();
+		const bool WindowActive = pGraphics == nullptr || pGraphics->WindowActive() != 0;
+		if(!IsLocal && !WindowActive && GameClient()->m_aClients[SenderId].m_Active)
+		{
+			const char *pSender = GameClient()->m_aClients[SenderId].m_aName;
+			if(pSender != nullptr && pSender[0] != '\0')
+			{
+				str_copy(m_aLastTaggedPlayer, pSender, sizeof(m_aLastTaggedPlayer));
+				m_TaggedWhileTabbed = true;
+				m_TaggedWhileTabbedCount++;
+				if(g_Config.m_SgAfkAutoReply && g_Config.m_SgAfkAutoReplyMsg[0] != '\0')
+				{
+					const int64_t Now = time();
+					const int64_t CooldownTicks = time_freq() * (int64_t)g_Config.m_SgAfkAutoReplyCooldown;
+					if(m_aLastAfkReplyTime[SenderId] == 0 || Now - m_aLastAfkReplyTime[SenderId] >= CooldownTicks)
+					{
+						char aAfkMsg[256];
+						if(CurrentLine.m_TeamNumber == TEAM_WHISPER_RECV)
+						{
+							str_format(aAfkMsg, sizeof(aAfkMsg), "/w %s %s", pSender, g_Config.m_SgAfkAutoReplyMsg);
+							SendChat(0, aAfkMsg);
+						}
+						else
+						{
+							str_format(aAfkMsg, sizeof(aAfkMsg), "%s: %s", pSender, g_Config.m_SgAfkAutoReplyMsg);
+							SendChat(CurrentLine.m_TeamNumber == 1 ? 1 : 0, aAfkMsg);
+						}
+						m_aLastAfkReplyTime[SenderId] = Now;
+					}
+				}
+			}
+		}
+	}
+
 	FChatMsgCheckAndPrint(CurrentLine);
 
 	// play sound
@@ -1165,6 +1217,25 @@ void CChat::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
+
+	// SAGUAS: notify in chat when returning to the game after being tagged while tabbed out
+	IEngineGraphics *pGraphics = Kernel()->RequestInterface<IEngineGraphics>();
+	const bool CurrentWindowActive = pGraphics == nullptr || pGraphics->WindowActive() != 0;
+	if(CurrentWindowActive && !m_PrevWindowActive)
+	{
+		if(m_TaggedWhileTabbed && g_Config.m_SgAfkNotifyOnReturn && m_aLastTaggedPlayer[0] != '\0')
+		{
+			char aNotice[192];
+			if(m_TaggedWhileTabbedCount > 1)
+				str_format(aNotice, sizeof(aNotice), Localize("[SAGUAS] While tabbed out you were tagged %d times (last: '%s')."), m_TaggedWhileTabbedCount, m_aLastTaggedPlayer);
+			else
+				str_format(aNotice, sizeof(aNotice), Localize("[SAGUAS] While tabbed out '%s' tagged you."), m_aLastTaggedPlayer);
+			Echo(aNotice);
+		}
+		m_TaggedWhileTabbed = false;
+		m_TaggedWhileTabbedCount = 0;
+	}
+	m_PrevWindowActive = CurrentWindowActive;
 
 	// send pending chat messages
 	if(m_PendingChatCounter > 0 && m_LastChatSend + time_freq() < time())

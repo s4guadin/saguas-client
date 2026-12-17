@@ -145,6 +145,13 @@ class CChat : public CComponent
 
 	bool m_ServerSupportsCommandInfo;
 
+	// Saguas: tagging while tabbed out (AFK auto-reply and return notice)
+	bool m_TaggedWhileTabbed;
+	int m_TaggedWhileTabbedCount;
+	bool m_PrevWindowActive;
+	char m_aLastTaggedPlayer[64];
+	int64_t m_aLastAfkReplyTime[MAX_CLIENTS];
+
 	static void ConSay(IConsole::IResult *pResult, void *pUserData);
 	static void ConSayTeam(IConsole::IResult *pResult, void *pUserData);
 	static void ConChat(IConsole::IResult *pResult, void *pUserData);

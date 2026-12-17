@@ -604,6 +604,7 @@ protected:
 	void RenderSettingsSaguasTwitch(CUIRect MainView);
 	void RenderSettingsSaguasKog(CUIRect MainView);
 	void RenderSettingsSaguasScreen(CUIRect MainView);
+	void RenderSettingsSaguasAlerts(CUIRect MainView);
 
 	// found in menus_settings_mapstats.cpp
 	void RenderSettingsMapStats(CUIRect MainView);

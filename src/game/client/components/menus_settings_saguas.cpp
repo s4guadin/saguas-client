@@ -334,21 +334,21 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		return;
 	}
 
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 4)
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 5)
 		g_Config.m_SgSettingsTab = 0;
 
 	MainView.HSplitTop(26.0f, &Tabs, &MainView);
-	static CButtonContainer s_aTabButtons[5];
-	static const char *s_apTabNames[5] = {"Input", "Badge", "Twitch", "KoG", "Screen"};
-	for(int i = 0; i < 5; i++)
+	static CButtonContainer s_aTabButtons[6];
+	static const char *s_apTabNames[6] = {"Input", "Badge", "Twitch", "KoG", "Screen", "Alerts"};
+	for(int i = 0; i < 6; i++)
 	{
 		CUIRect Tab;
-		Tabs.VSplitLeft(Tabs.w / (5 - i), &Tab, &Tabs);
+		Tabs.VSplitLeft(Tabs.w / (6 - i), &Tab, &Tabs);
 		Tab.Margin(1.0f, &Tab);
 		int Corner = IGraphics::CORNER_NONE;
 		if(i == 0)
 			Corner = IGraphics::CORNER_L;
-		if(i == 4)
+		if(i == 5)
 			Corner = IGraphics::CORNER_R;
 		if(DoButton_TabAccent(&s_aTabButtons[i], Localize(s_apTabNames[i]), g_Config.m_SgSettingsTab == i, &Tab, Corner))
 			g_Config.m_SgSettingsTab = i;
@@ -368,8 +368,10 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		RenderSettingsSaguasTwitch(Content);
 	else if(g_Config.m_SgSettingsTab == 3)
 		RenderSettingsSaguasKog(Content);
-	else
+	else if(g_Config.m_SgSettingsTab == 4)
 		RenderSettingsSaguasScreen(Content);
+	else
+		RenderSettingsSaguasAlerts(Content);
 }
 
 void CMenus::RenderSettingsSaguasScreen(CUIRect MainView)
@@ -417,6 +419,78 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect MainView)
 			g_Config.m_SgScreenRatioMode = 1;
 		}
 	}
+}
+
+void CMenus::RenderSettingsSaguasAlerts(CUIRect MainView)
+{
+	CUIRect Card, Row;
+
+	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("Background Alerts"), Localize("Notifications when the game is in the background."));
+
+	// Event alerts
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(62.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
+	Card.Margin(8.0f, &Card);
+	Card.HSplitTop(20.0f, &Row, &Card);
+	if(DoButton_CheckBox(&g_Config.m_SgAlertUnfreeze, Localize("Notify when unfreezing (background)"), g_Config.m_SgAlertUnfreeze, &Row))
+		g_Config.m_SgAlertUnfreeze ^= 1;
+	Card.HSplitTop(4.0f, nullptr, &Card);
+	Card.HSplitTop(20.0f, &Row, &Card);
+	if(DoButton_CheckBox(&g_Config.m_SgAlertMoved, Localize("Notify when moved or the block changes (background)"), g_Config.m_SgAlertMoved, &Row))
+		g_Config.m_SgAlertMoved ^= 1;
+
+	// Alert methods
+	MainView.HSplitTop(10.0f, nullptr, &MainView);
+	MenuStyle::SectionLabel(Ui(), TextRender(), &MainView, Localize("Alert methods (independent):"));
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(86.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
+	Card.Margin(8.0f, &Card);
+	Card.HSplitTop(20.0f, &Row, &Card);
+	if(DoButton_CheckBox(&g_Config.m_SgAlertSound, Localize("Sound alert"), g_Config.m_SgAlertSound, &Row))
+		g_Config.m_SgAlertSound ^= 1;
+	Card.HSplitTop(4.0f, nullptr, &Card);
+	Card.HSplitTop(20.0f, &Row, &Card);
+	if(DoButton_CheckBox(&g_Config.m_SgAlertFlash, Localize("Flash taskbar"), g_Config.m_SgAlertFlash, &Row))
+		g_Config.m_SgAlertFlash ^= 1;
+	Card.HSplitTop(4.0f, nullptr, &Card);
+	Card.HSplitTop(20.0f, &Row, &Card);
+	if(DoButton_CheckBox(&g_Config.m_SgAlertDesktop, Localize("Desktop notification"), g_Config.m_SgAlertDesktop, &Row))
+		g_Config.m_SgAlertDesktop ^= 1;
+
+	// AFK auto-reply and return notice
+	MainView.HSplitTop(10.0f, nullptr, &MainView);
+	MenuStyle::SectionLabel(Ui(), TextRender(), &MainView, Localize("AFK and return"));
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(24.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_SgAfkAutoReply, Localize("Auto-responder when tagged while tabbed out (AFK)"), g_Config.m_SgAfkAutoReply, &Row))
+		g_Config.m_SgAfkAutoReply ^= 1;
+
+	if(g_Config.m_SgAfkAutoReply)
+	{
+		MainView.HSplitTop(4.0f, nullptr, &MainView);
+		CUIRect MessageRow, LabelCol, InputCol;
+		MainView.HSplitTop(22.0f, &MessageRow, &MainView);
+		MessageRow.VSplitLeft(190.0f, &LabelCol, &InputCol);
+		LabelCol.VSplitRight(8.0f, &LabelCol, nullptr);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&LabelCol, Localize("AFK message"), 10.5f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+		static CLineInput s_AfkMsgInput;
+		s_AfkMsgInput.SetBuffer(g_Config.m_SgAfkAutoReplyMsg, sizeof(g_Config.m_SgAfkAutoReplyMsg));
+		s_AfkMsgInput.SetEmptyText(Localize("AFK message"));
+		Ui()->DoEditBox(&s_AfkMsgInput, &InputCol, 12.0f, IGraphics::CORNER_ALL);
+
+		MainView.HSplitTop(6.0f, nullptr, &MainView);
+		MainView.HSplitTop(22.0f, &Row, &MainView);
+		Ui()->DoScrollbarOption(&g_Config.m_SgAfkAutoReplyCooldown, &g_Config.m_SgAfkAutoReplyCooldown, &Row, Localize("Cooldown per player"), 5, 120, &CUi::ms_LinearScrollbarScale, 0u, "s");
+	}
+
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(20.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_SgAfkNotifyOnReturn, Localize("Notify in chat when returning if someone tagged you"), g_Config.m_SgAfkNotifyOnReturn, &Row))
+		g_Config.m_SgAfkNotifyOnReturn ^= 1;
 }
 
 void CMenus::RenderSettingsSaguasInputs(CUIRect MainView)

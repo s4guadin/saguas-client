@@ -3134,3 +3134,57 @@ Teammates
 %d finishes
 == %d conclusões
 
+Alerts
+== Alertas
+
+Background Alerts
+== Alertas em Segundo Plano
+
+Notifications when the game is in the background.
+== Avisos quando o jogo está em segundo plano.
+
+Notify when unfreezing (background)
+== Avisar ao descongelar (em segundo plano)
+
+Notify when moved or the block changes (background)
+== Avisar se me moverem / mudar de bloco
+
+Alert methods (independent):
+== Métodos de alerta (independentes):
+
+Sound alert
+== Som de alerta
+
+Flash taskbar
+== Piscar na barra de tarefas
+
+Desktop notification
+== Notificação na área de trabalho
+
+AFK and return
+== AFK e retorno
+
+Auto-responder when tagged while tabbed out (AFK)
+== Auto-responder se me marcarem estando tabulado (AFK)
+
+AFK message
+== Mensagem de AFK
+
+Cooldown per player
+== Cooldown por jogador
+
+Notify in chat when returning if someone tagged you
+== Avisar no chat ao voltar se alguém me marcou
+
+You were unfrozen!
+== Você foi descongelado!
+
+You were moved or a block changed!
+== Você foi movido ou um bloco mudou!
+
+[SAGUAS] While tabbed out you were tagged %d times (last: '%s').
+== [SAGUAS] Enquanto tabulado você foi marcado %d vezes (último: '%s').
+
+[SAGUAS] While tabbed out '%s' tagged you.
+== [SAGUAS] Enquanto tabulado '%s' marcou você.
+

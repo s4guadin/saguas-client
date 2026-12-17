@@ -5,6 +5,9 @@
 
 class CNotifications : public INotifications
 {
+	void *m_hWnd = nullptr;
+	bool m_TrayAdded = false;
+
 public:
 	void Init(const char *pAppname) override;
 	void Shutdown() override;

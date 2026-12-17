@@ -60,6 +60,7 @@
 #include "components/particles.h"
 #include "components/players.h"
 #include "components/race_demo.h"
+#include "components/saguas_alerts.h"
 #include "components/saguas_badge.h"
 #include "components/saguas_inputs.h"
 #include "components/saguas_kog.h"
@@ -188,6 +189,7 @@ public:
 
 	CPlayers m_Players;
 	CNamePlates m_NamePlates;
+	CSaguasAlerts m_SaguasAlerts;
 	CSaguasBadge m_SaguasBadge;
 	CSaguasKog m_SaguasKog;
 	CSaguasMapStats m_SaguasMapStats;
@@ -719,6 +721,7 @@ public:
 	int MaxTeamSize() const;
 	bool IsWorldPaused() const;
 	bool IsDemoPlaybackPaused() const;
+	bool IsDummySwapping() const { return m_IsDummySwapping != 0; }
 	float GetAnimationPlaybackSpeed() const;
 
 	int AntiPingPlayers() const;
