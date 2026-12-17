@@ -2996,8 +2996,8 @@ Top 10 teammates
 No teammates found.
 == Nenhum parceiro encontrado.
 
-Input
-== Entrada
+Inputs
+== Inputs
 
 Badge
 == Selo
