@@ -3197,3 +3197,45 @@ Saguas users (%d): %s
 Show Saguas users per server in the server browser
 == Mostrar usuários do Saguas por servidor na lista de servidores
 
+Focus
+== Foco
+
+Focus Mode
+== Modo Foco
+
+Hide distractions while playing.
+== Oculte distrações enquanto joga.
+
+Enable Focus Mode
+== Ativar Modo Foco
+
+Focus Mode key
+== Tecla do Modo Foco
+
+Hide full HUD
+== Ocultar HUD completo
+
+Hide chat
+== Ocultar Chat
+
+Hide music player
+== Ocultar reprodutor de música
+
+Hide secondary UI (killfeed, broadcasts, overlays)
+== Ocultar UI secundária (Killfeed, Broadcasts, Overlays)
+
+Hide names (name plates)
+== Ocultar nomes (Nameplates)
+
+Hide visual effects (particles and trails)
+== Ocultar efeitos visuais (Partículas e Trails)
+
+Hide scoreboard (Tab)
+== Ocultar Scoreboard (Tab)
+
+Auto-reply if mentioned while chat is hidden
+== Auto-responder se te mencionarem com o chat oculto
+
+Focus auto-reply uses the AFK message configured in the Alerts tab.
+== O auto-responder do foco usa a mensagem AFK configurada na aba Alertas.
+

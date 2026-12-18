@@ -199,6 +199,9 @@ void CFreezeBars::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	if(GameClient()->m_SaguasFocus.HideHud())
+		return;
+
 	if(!g_Config.m_ClShowFreezeBars)
 	{
 		return;

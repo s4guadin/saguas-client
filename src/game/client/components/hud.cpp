@@ -1689,9 +1689,9 @@ void CHud::OnRender()
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 
 #if defined(CONF_VIDEORECORDER)
-	if((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud))
+	if(((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud)) && !GameClient()->m_SaguasFocus.HideHud())
 #else
-	if(g_Config.m_ClShowhud)
+	if(g_Config.m_ClShowhud && !GameClient()->m_SaguasFocus.HideHud())
 #endif
 	{
 		if(GameClient()->m_Snap.m_pLocalCharacter && !GameClient()->m_Snap.m_SpecInfo.m_Active && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))

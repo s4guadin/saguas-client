@@ -643,6 +643,8 @@ bool CSaguasMapStats::OnInput(const IInput::CEvent &Event)
 {
 	if(!m_Enabled || !m_PopupActive || Client()->State() != IClient::STATE_ONLINE)
 		return false;
+	if(GameClient()->m_SaguasFocus.HideSecondaryUi())
+		return false;
 	if(GameClient()->m_Menus.IsActive())
 		return false;
 	if(EventIsPress(Event, KEY_ESCAPE) || EventIsPress(Event, KEY_RETURN))
@@ -656,6 +658,8 @@ bool CSaguasMapStats::OnInput(const IInput::CEvent &Event)
 void CSaguasMapStats::OnRender()
 {
 	if(!m_Enabled || !m_PopupActive || Client()->State() != IClient::STATE_ONLINE)
+		return;
+	if(GameClient()->m_SaguasFocus.HideSecondaryUi())
 		return;
 	RenderPopup();
 }

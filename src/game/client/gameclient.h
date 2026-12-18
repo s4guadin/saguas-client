@@ -62,6 +62,7 @@
 #include "components/race_demo.h"
 #include "components/saguas_alerts.h"
 #include "components/saguas_badge.h"
+#include "components/saguas_focus.h"
 #include "components/saguas_inputs.h"
 #include "components/saguas_kog.h"
 #include "components/saguas_mapstats.h"
@@ -192,6 +193,7 @@ public:
 	CNamePlates m_NamePlates;
 	CSaguasAlerts m_SaguasAlerts;
 	CSaguasBadge m_SaguasBadge;
+	CSaguasFocus m_SaguasFocus;
 	CSaguasKog m_SaguasKog;
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;

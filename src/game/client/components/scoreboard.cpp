@@ -1029,6 +1029,13 @@ void CScoreboard::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	if(GameClient()->m_SaguasFocus.HideScoreboard())
+	{
+		if(m_MouseUnlocked)
+			LockMouse();
+		return;
+	}
+
 	if(!IsActive())
 	{
 		// lock mouse if scoreboard was opened by being dead or game pause

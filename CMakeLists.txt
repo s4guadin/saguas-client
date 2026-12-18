@@ -2740,6 +2740,8 @@ if(CLIENT)
     components/saguas_alerts.h
     components/saguas_badge.cpp
     components/saguas_badge.h
+    components/saguas_focus.cpp
+    components/saguas_focus.h
     components/saguas_inputs.cpp
     components/saguas_inputs.h
     components/saguas_kog.cpp

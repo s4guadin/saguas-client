@@ -57,6 +57,9 @@ void CMotd::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	if(GameClient()->m_SaguasFocus.HideSecondaryUi())
+		return;
+
 	if(!IsActive())
 		return;
 
@@ -162,7 +165,7 @@ void CMotd::OnMessage(int MsgType, void *pRawMsg)
 
 bool CMotd::OnInput(const IInput::CEvent &Event)
 {
-	if(IsActive() && Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
+	if(IsActive() && !GameClient()->m_SaguasFocus.HideSecondaryUi() && Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
 	{
 		Clear();
 		return true;
@@ -185,6 +188,8 @@ bool CMotd::OnTouchState(std::vector<IInput::CTouchFingerState> &vTouchFingerSta
 	}
 
 	if(!IsActive())
+		return false;
+	if(GameClient()->m_SaguasFocus.HideSecondaryUi())
 		return false;
 	if(GameClient()->m_Chat.IsActive() ||
 		GameClient()->m_GameConsole.IsActive() ||

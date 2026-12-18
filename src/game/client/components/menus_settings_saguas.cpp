@@ -1,4 +1,4 @@
-/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats and screen. */
+/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts and focus mode. */
 
 #include "menus.h"
 #include "menus_style.h"
@@ -334,21 +334,21 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		return;
 	}
 
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 5)
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 6)
 		g_Config.m_SgSettingsTab = 0;
 
 	MainView.HSplitTop(26.0f, &Tabs, &MainView);
-	static CButtonContainer s_aTabButtons[6];
-	static const char *s_apTabNames[6] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts"};
-	for(int i = 0; i < 6; i++)
+	static CButtonContainer s_aTabButtons[7];
+	static const char *s_apTabNames[7] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts", "Focus"};
+	for(int i = 0; i < 7; i++)
 	{
 		CUIRect Tab;
-		Tabs.VSplitLeft(Tabs.w / (6 - i), &Tab, &Tabs);
+		Tabs.VSplitLeft(Tabs.w / (7 - i), &Tab, &Tabs);
 		Tab.Margin(1.0f, &Tab);
 		int Corner = IGraphics::CORNER_NONE;
 		if(i == 0)
 			Corner = IGraphics::CORNER_L;
-		if(i == 5)
+		if(i == 6)
 			Corner = IGraphics::CORNER_R;
 		if(DoButton_TabAccent(&s_aTabButtons[i], Localize(s_apTabNames[i]), g_Config.m_SgSettingsTab == i, &Tab, Corner))
 			g_Config.m_SgSettingsTab = i;
@@ -370,8 +370,10 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		RenderSettingsSaguasKog(Content);
 	else if(g_Config.m_SgSettingsTab == 4)
 		RenderSettingsSaguasScreen(Content);
-	else
+	else if(g_Config.m_SgSettingsTab == 5)
 		RenderSettingsSaguasAlerts(Content);
+	else
+		RenderSettingsSaguasFocus(Content);
 }
 
 void CMenus::RenderSettingsSaguasScreen(CUIRect MainView)
@@ -1129,4 +1131,71 @@ void CMenus::RenderSettingsSaguasKog(CUIRect MainView)
 		}
 	}
 	s_KogFinishScroll.End();
+}
+
+void CMenus::RenderSettingsSaguasFocus(CUIRect MainView)
+{
+	CUIRect Row, Card;
+
+	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("Focus Mode"), Localize("Hide distractions while playing."));
+
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Row, &MainView);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusActive, &Row, Localize("Enable Focus Mode"), &g_Config.m_SgFocusActive, true);
+
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(28.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+	{
+		CUIRect Label = Card;
+		Label.x += 13.0f;
+		Label.w = std::max(0.0f, Label.w - 13.0f - 178.0f - 12.0f);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&Label, Localize("Focus Mode key"), 11.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		CUIRect KeyArea = Card;
+		KeyArea.x += KeyArea.w - 166.0f - 12.0f;
+		KeyArea.w = 166.0f;
+		KeyArea.y += 2.0f;
+		KeyArea.h -= 4.0f;
+
+		static CButtonContainer s_FocusKeyButton;
+		static CButtonContainer s_FocusKeyClearButton;
+		const CBindSlot CurrentBind(g_Config.m_SgFocusKey, g_Config.m_SgFocusKeyModifier);
+		const CKeyBinder::CKeyReaderResult KeyResult = GameClient()->m_KeyBinder.DoKeyReader(&s_FocusKeyButton, &s_FocusKeyClearButton, &KeyArea, CurrentBind, false);
+		if(!KeyResult.m_Aborted && (KeyResult.m_Bind.m_Key != g_Config.m_SgFocusKey || KeyResult.m_Bind.m_ModifierMask != g_Config.m_SgFocusKeyModifier))
+		{
+			g_Config.m_SgFocusKey = KeyResult.m_Bind.m_Key;
+			g_Config.m_SgFocusKeyModifier = KeyResult.m_Bind.m_ModifierMask;
+		}
+	}
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	const struct
+	{
+		const char *pLabel;
+		int *pValue;
+	} aOptions[] = {
+		{Localize("Hide full HUD"), &g_Config.m_SgFocusHideHud},
+		{Localize("Hide chat"), &g_Config.m_SgFocusHideChat},
+		{Localize("Hide music player"), &g_Config.m_SgFocusHideMedia},
+		{Localize("Hide secondary UI (killfeed, broadcasts, overlays)"), &g_Config.m_SgFocusHideSecondary},
+		{Localize("Hide names (name plates)"), &g_Config.m_SgFocusHideNameplates},
+		{Localize("Hide visual effects (particles and trails)"), &g_Config.m_SgFocusHideEffects},
+		{Localize("Hide scoreboard (Tab)"), &g_Config.m_SgFocusHideScoreboard},
+		{Localize("Auto-reply if mentioned while chat is hidden"), &g_Config.m_SgFocusAutoReply},
+	};
+	for(const auto &Option : aOptions)
+	{
+		MainView.HSplitTop(4.0f, nullptr, &MainView);
+		MainView.HSplitTop(28.0f, &Row, &MainView);
+		SaguasToggleRow(Ui(), TextRender(), Option.pValue, &Row, Option.pLabel, Option.pValue, true);
+	}
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(16.0f, &Row, &MainView);
+	TextRender()->TextColor(MenuStyle::TextMuted);
+	Ui()->DoLabel(&Row, Localize("Focus auto-reply uses the AFK message configured in the Alerts tab."), 10.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }

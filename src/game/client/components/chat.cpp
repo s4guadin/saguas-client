@@ -534,6 +534,8 @@ void CChat::EnableMode(int Team)
 {
 	if(Client()->State() == IClient::STATE_DEMOPLAYBACK)
 		return;
+	if(GameClient()->m_SaguasFocus.HideChat())
+		return;
 
 	if(m_Mode == MODE_NONE)
 	{
@@ -885,15 +887,21 @@ int CChat::AddLine(int ClientId, int Team, const char *pLine, const std::optiona
 		const bool IsLocal = SenderId == GameClient()->m_aLocalIds[0] || SenderId == GameClient()->m_aLocalIds[1];
 		IEngineGraphics *pGraphics = Kernel()->RequestInterface<IEngineGraphics>();
 		const bool WindowActive = pGraphics == nullptr || pGraphics->WindowActive() != 0;
-		if(!IsLocal && !WindowActive && GameClient()->m_aClients[SenderId].m_Active)
+		const bool HasAutoReplyMsg = g_Config.m_SgAfkAutoReplyMsg[0] != '\0';
+		const bool AfkReply = !WindowActive && g_Config.m_SgAfkAutoReply && HasAutoReplyMsg;
+		const bool FocusReply = GameClient()->m_SaguasFocus.AutoReplyOnMention() && HasAutoReplyMsg;
+		if(!IsLocal && GameClient()->m_aClients[SenderId].m_Active && (!WindowActive || FocusReply))
 		{
 			const char *pSender = GameClient()->m_aClients[SenderId].m_aName;
 			if(pSender != nullptr && pSender[0] != '\0')
 			{
-				str_copy(m_aLastTaggedPlayer, pSender, sizeof(m_aLastTaggedPlayer));
-				m_TaggedWhileTabbed = true;
-				m_TaggedWhileTabbedCount++;
-				if(g_Config.m_SgAfkAutoReply && g_Config.m_SgAfkAutoReplyMsg[0] != '\0')
+				if(!WindowActive)
+				{
+					str_copy(m_aLastTaggedPlayer, pSender, sizeof(m_aLastTaggedPlayer));
+					m_TaggedWhileTabbed = true;
+					m_TaggedWhileTabbedCount++;
+				}
+				if(AfkReply || FocusReply)
 				{
 					const int64_t Now = time();
 					const int64_t CooldownTicks = time_freq() * (int64_t)g_Config.m_SgAfkAutoReplyCooldown;
@@ -1251,6 +1259,9 @@ void CChat::OnRender()
 		}
 		--m_PendingChatCounter;
 	}
+
+	if(GameClient()->m_SaguasFocus.HideChat())
+		return;
 
 	const float Height = 300.0f;
 	const float Width = Height * Graphics()->ScreenAspect();

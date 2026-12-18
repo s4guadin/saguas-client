@@ -1128,7 +1128,7 @@ void CSaguasMedia::UpdateCursor()
 {
 #if defined(CONF_FAMILY_WINDOWS)
 	const bool InGame = Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK;
-	const bool ChatActive = InGame && g_Config.m_SgMediaPlayer != 0 && GameClient()->m_Chat.IsActive();
+	const bool ChatActive = InGame && g_Config.m_SgMediaPlayer != 0 && !GameClient()->m_SaguasFocus.HideMedia() && GameClient()->m_Chat.IsActive();
 	const bool WantCursor = ChatActive &&
 				!GameClient()->m_Menus.IsActive() &&
 				!GameClient()->m_GameConsole.IsActive() &&
@@ -1186,7 +1186,7 @@ void CSaguasMedia::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
-	if(g_Config.m_SgMediaPlayer == 0)
+	if(g_Config.m_SgMediaPlayer == 0 || GameClient()->m_SaguasFocus.HideMedia())
 		return;
 	if(GameClient()->m_Menus.IsActive() || GameClient()->m_GameConsole.IsActive() || GameClient()->m_Scoreboard.IsActive())
 		return;

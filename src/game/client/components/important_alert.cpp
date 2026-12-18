@@ -39,6 +39,10 @@ void CImportantAlert::OnRender()
 	{
 		return;
 	}
+	if(GameClient()->m_SaguasFocus.HideSecondaryUi())
+	{
+		return;
+	}
 	if(!m_Active)
 	{
 		return;
@@ -210,6 +214,7 @@ bool CImportantAlert::OnInput(const IInput::CEvent &Event)
 {
 	if(IsActive() &&
 		!GameClient()->m_Menus.IsActive() &&
+		!GameClient()->m_SaguasFocus.HideSecondaryUi() &&
 		SecondsActive() >= MINIMUM_ACTIVE_SECONDS &&
 		m_FadeOutSince < 0.0f &&
 		(Event.m_Flags & IInput::FLAG_PRESS) != 0 &&
@@ -242,6 +247,7 @@ bool CImportantAlert::OnTouchState(std::vector<IInput::CTouchFingerState> &vTouc
 
 	if(!g_Config.m_ClTouchControls ||
 		!IsActive() ||
+		GameClient()->m_SaguasFocus.HideSecondaryUi() ||
 		SecondsActive() < MINIMUM_ACTIVE_SECONDS ||
 		m_FadeOutSince >= 0.0f ||
 		GameClient()->m_Chat.IsActive() ||
