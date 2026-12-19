@@ -599,15 +599,15 @@ protected:
 
 	// found in menus_settings_saguas.cpp
 	void RenderSettingsSaguas(CUIRect MainView);
-	void RenderSettingsSaguasInputs(CUIRect MainView);
-	void RenderSettingsSaguasBadge(CUIRect MainView);
-	void RenderSettingsSaguasTwitch(CUIRect MainView);
-	void RenderSettingsSaguasKog(CUIRect MainView);
-	void RenderSettingsSaguasScreen(CUIRect MainView);
-	void RenderSettingsSaguasAlerts(CUIRect MainView);
-	void RenderSettingsSaguasFocus(CUIRect MainView);
-	void RenderSettingsSaguasVoice(CUIRect MainView);
-	void RenderSettingsSaguasCredits(CUIRect MainView);
+	void RenderSettingsSaguasInputs(CUIRect &MainView);
+	void RenderSettingsSaguasBadge(CUIRect &MainView);
+	void RenderSettingsSaguasTwitch(CUIRect &MainView);
+	void RenderSettingsSaguasKog(CUIRect &MainView);
+	void RenderSettingsSaguasScreen(CUIRect &MainView);
+	void RenderSettingsSaguasAlerts(CUIRect &MainView);
+	void RenderSettingsSaguasFocus(CUIRect &MainView);
+	void RenderSettingsSaguasVoice(CUIRect &MainView);
+	void RenderSettingsSaguasCredits(CUIRect &MainView);
 
 	// found in menus_settings_mapstats.cpp
 	void RenderSettingsMapStats(CUIRect MainView);

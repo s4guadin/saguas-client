@@ -2900,28 +2900,28 @@ Badge shown for players using this client.
 == Selo exibido para jogadores que usam este client.
 
 Vertical badge offset
-== Deslocamento vertical do emblema no nome
+== Deslocamento vertical
 
 Horizontal badge offset
-== Deslocamento horizontal do emblema no nome
+== Deslocamento horizontal
 
 Name plate badge size
-== Tamanho do emblema no nome
+== Tamanho do selo no nome
 
 Scoreboard badge size
-== Tamanho do emblema no placar
+== Tamanho do selo no placar
 
 Dynamic badge position
-== Posição dinâmica do emblema
+== Posição dinâmica do selo
 
 Show your badge above yourself
-== Mostrar seu emblema acima de você
+== Mostrar seu selo acima de você
 
 Show badges in name plates
-== Mostrar emblemas nos nomes
+== Mostrar selos nos nomes
 
 Show badges in the scoreboard
-== Mostrar insígnias no placar
+== Mostrar selos no placar
 
 
 Twitch
@@ -3325,4 +3325,145 @@ nobody else in the room
 
 Enable voice chat and set a room.
 == Ative o chat de voz e defina uma sala.
+
+Map statistics
+== Estatísticas de mapa
+
+Records your times, records and statistics on each map.
+== Registra seus tempos, recordes e estatísticas em cada mapa.
+
+Open
+== Abrir
+
+Notifications from your channel's chat.
+== Notificações do chat do seu canal.
+
+Player statistics and latest finishes.
+== Estatísticas do jogador e últimas finalizações.
+
+Use a custom screen ratio
+== Usar proporção de tela personalizada
+
+Events
+== Eventos
+
+How to notify
+== Como avisar
+
+Choose a mode to adjust the prediction.
+== Escolha um modo para ajustar a previsão.
+
+Where to show
+== Onde mostrar
+
+Size and position
+== Tamanho e posição
+
+What to hide
+== O que ocultar
+
+Microphone
+== Microfone
+
+Playback
+== Reprodução
+
+Back to maps
+== Voltar aos mapas
+
+Back
+== Voltar
+
+Map statistics database is unavailable.
+== O banco de estatísticas de mapa está indisponível.
+
+Recording is disabled in the Saguas tab. Existing data is preserved.
+== O registro está desativado na aba Saguas. Os dados existentes são mantidos.
+
+Search maps
+== Pesquisar mapas
+
+maps
+== mapas
+
+No maps recorded yet.
+== Nenhum mapa registrado ainda.
+
+No maps match your search.
+== Nenhum mapa corresponde à pesquisa.
+
+Prev
+== Anterior
+
+Next
+== Próxima
+
+Map not found. Go back and refresh the list.
+== Mapa não encontrado. Volte e atualize a lista.
+
+BEST TIME
+== MELHOR TEMPO
+
+No finish yet
+== Nenhuma conclusão ainda
+
+FINISHES
+== CONCLUSÕES
+
+ATTEMPTS
+== TENTATIVAS
+
+FREEZES
+== FREEZES
+
+DEATHS
+== MORTES
+
+SAVES
+== SAVES
+
+No skin
+== Sem skin
+
+Local record only. Saves and times saved are not exposed by the DDNet protocol and are not counted.
+== Apenas registro local. O protocolo do DDNet não informa saves e vezes salvo, por isso não são contados.
+
+OFFICIAL DDNET (ONLINE) - SEPARATE FROM LOCAL RECORDS
+== DDNET OFICIAL (ONLINE) - SEPARADO DOS REGISTROS LOCAIS
+
+Recent finishes
+== Conclusões recentes
+
+  |  cached (15 min)
+==   |  em cache (15 min)
+
+Local records are offline. Official DDNet profile is queried only on demand.
+== Os registros locais são offline. O perfil oficial do DDNet só é consultado quando você pede.
+
+Check profile
+== Consultar perfil
+
+HISTORY
+== HISTÓRICO
+
+No completions recorded for this map yet.
+== Nenhuma conclusão registrada neste mapa ainda.
+
+first record
+== primeiro registro
+
+Best time
+== Melhor tempo
+
+Finishes
+== Conclusões
+
+Freezes
+== Freezes
+
+Saves
+== Saves
+
+Last finish
+== Última conclusão
 
