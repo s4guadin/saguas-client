@@ -2736,6 +2736,8 @@ if(CLIENT)
     components/players.h
     components/race_demo.cpp
     components/race_demo.h
+    components/saguas_account.cpp
+    components/saguas_account.h
     components/saguas_alerts.cpp
     components/saguas_alerts.h
     components/saguas_badge.cpp

@@ -1078,6 +1078,10 @@ void CMenus::Render()
 		{
 			RenderPopupFullscreen(Screen);
 		}
+		else if(ShowSaguasLogin())
+		{
+			RenderSaguasLogin(Screen);
+		}
 		else if(m_ShowStart)
 		{
 			m_MenusStart.RenderStartMenu(Screen);

@@ -1,4 +1,4 @@
-/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode, voice chat and credits. */
+/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode, voice chat, credits, Discord login and achievements. */
 
 #include "menus.h"
 #include "menus_style.h"
@@ -10,6 +10,7 @@
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
+#include <game/client/components/saguas_account.h>
 #include <game/client/components/saguas_inputs.h>
 #include <game/client/components/saguas_kog.h>
 #include <game/client/animstate.h>
@@ -88,6 +89,7 @@ namespace
 	constexpr const char *ICON_DISPLAY = "\uF390";
 	constexpr const char *ICON_MICROPHONE = "\uF130";
 	constexpr const char *ICON_TROPHY = "\uF091";
+	constexpr const char *ICON_MEDAL = "\uF5A2";
 
 	// Shared layout of all Saguas settings pages.
 	constexpr float CARD_PADDING = 8.0f;
@@ -351,6 +353,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		TAB_FOCUS,
 		TAB_VOICE,
 		TAB_CREDITS,
+		TAB_ACHIEVEMENTS,
 		NUM_TABS,
 	};
 
@@ -419,6 +422,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		{FontIcon::EYE, Localize("Focus"), Localize("Focus Mode"), Localize("Hide distractions while playing."), &CMenus::RenderSettingsSaguasFocus},
 		{ICON_MICROPHONE, Localize("Voice"), Localize("Voice chat"), Localize("Talk with other SAGUAS Client users."), &CMenus::RenderSettingsSaguasVoice},
 		{FontIcon::HEART, Localize("Credits"), Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
+		{ICON_MEDAL, Localize("Achievements"), Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
 	};
 
 	// Sidebar
@@ -444,7 +448,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		SaguasLabel(Ui(), TextRender(), Label, aPages[Tab].m_pName, 12.5f, TEXTALIGN_ML, Color);
 	};
 
-	// Three group labels and gaps, nine buttons with spacing.
+	// Three group labels and gaps, ten buttons with spacing.
 	const float SidebarButtonHeight = std::clamp((Sidebar.h - 3.0f * (18.0f + 8.0f)) / (float)NUM_TABS - 2.0f, 14.0f, 28.0f);
 	Sidebar.HSplitBottom(SidebarButtonHeight, &Sidebar, &Button);
 	DoSidebarButton(TAB_CREDITS, Button);
@@ -456,7 +460,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 	} aGroups[] = {
 		{Localize("Game"), {TAB_INPUTS, TAB_FOCUS, TAB_ALERTS}},
 		{Localize("Appearance"), {TAB_BADGE, TAB_SCREEN}},
-		{Localize("Community"), {TAB_VOICE, TAB_TWITCH, TAB_KOG}},
+		{Localize("Community"), {TAB_VOICE, TAB_TWITCH, TAB_KOG, TAB_ACHIEVEMENTS}},
 	};
 	for(const auto &Group : aGroups)
 	{
@@ -542,6 +546,9 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 	}
 	Card.HSplitTop(6.0f, nullptr, &Card);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgScreenRatio, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal scale"), &g_Config.m_SgScreenRatio, 50, 200, "%");
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Spectators"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, 30.0f), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));
 }
 
 void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
@@ -1306,4 +1313,227 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 	RightCell.HMargin((SLIDER_HEIGHT - ROW_HEIGHT) / 2.0f, &RightCell);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceVolume, LeftCell, Localize("Voice volume"), &g_Config.m_SgVoiceVolume, 0, 100, "%");
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceOverlay, RightCell, Localize("Show in-game overlay"), &g_Config.m_SgVoiceOverlay);
+}
+
+bool CMenus::ShowSaguasLogin()
+{
+	const CSaguasAccount &Account = GameClient()->m_SaguasAccount;
+	// The setting is read once, so that the switch on the login screen does not close it.
+	static const bool s_Enabled = g_Config.m_SgLoginScreen != 0;
+	return s_Enabled && !m_SaguasLoginSkipped && Account.IsConfigured() && Account.Login() != CSaguasAccount::ELogin::LOGGED_IN;
+}
+
+void CMenus::RenderSaguasLogin(CUIRect Screen)
+{
+	CSaguasAccount &Account = GameClient()->m_SaguasAccount;
+	const bool Waiting = Account.Login() == CSaguasAccount::ELogin::WAITING;
+	const bool Starting = Account.Login() == CSaguasAccount::ELogin::STARTING;
+
+	CUIRect Box, Row, Button;
+	Box.w = std::min(380.0f, Screen.w - 20.0f);
+	Box.h = 300.0f;
+	Box.x = Screen.x + (Screen.w - Box.w) / 2.0f;
+	Box.y = Screen.y + (Screen.h - Box.h) / 2.0f;
+	MenuStyle::PanelBorder(Box, MenuStyle::Panel, 10.0f);
+	Box.Margin(24.0f, &Box);
+
+	Box.HSplitTop(44.0f, &Row, &Box);
+	CUIRect Icon = Row;
+	Icon.w = Icon.h;
+	Icon.x = Row.x + (Row.w - Icon.w) / 2.0f;
+	Icon.Draw(MenuStyle::Accent, IGraphics::CORNER_ALL, 8.0f);
+	SaguasIcon(Ui(), TextRender(), Icon, ICON_MEDAL, 20.0f, TextRender()->DefaultTextColor());
+	Box.HSplitTop(10.0f, nullptr, &Box);
+	Box.HSplitTop(28.0f, &Row, &Box);
+	Ui()->DoLabel(&Row, "SAGUAS Client", 22.0f, TEXTALIGN_MC);
+	Box.HSplitTop(20.0f, &Row, &Box);
+	SaguasLabel(Ui(), TextRender(), Row, Waiting ? Localize("Continue in your browser and check this code:") : Localize("Complete goals on KoG and receive roles on Discord."), 11.5f, TEXTALIGN_MC, MenuStyle::TextSecondary);
+	Box.HSplitTop(38.0f, &Row, &Box);
+	if(Waiting)
+		SaguasLabel(Ui(), TextRender(), Row, Account.LoginCode(), 26.0f, TEXTALIGN_MC, MenuStyle::Link);
+	else if(Account.Error()[0] != '\0')
+		SaguasLabel(Ui(), TextRender(), Row, Account.Error(), 11.0f, TEXTALIGN_MC, MenuStyle::Danger);
+
+	Box.HSplitTop(8.0f, nullptr, &Box);
+	Box.HSplitTop(36.0f, &Button, &Box);
+	Box.HSplitTop(8.0f, nullptr, &Box);
+	static CButtonContainer s_LoginButton, s_SkipButton;
+	const char *pLoginText = Waiting ? Localize("Open the page again") : (Starting ? Localize("Connecting...") : Localize("Log in with Discord"));
+	if(DoButton_Menu(&s_LoginButton, pLoginText, 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 6.0f, 0.3f, MenuStyle::Accent))
+	{
+		if(Waiting)
+			Account.OpenLoginPage();
+		else
+			Account.StartLogin();
+	}
+	Box.HSplitTop(32.0f, &Button, &Box);
+	Box.HSplitTop(8.0f, nullptr, &Box);
+	const bool SkipClicked = DoButton_Menu(&s_SkipButton, Waiting ? Localize("Cancel") : Localize("Continue without logging in"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 6.0f, 0.3f, MenuStyle::SurfaceElevated);
+	if(SkipClicked || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	{
+		Account.CancelLogin();
+		if(!Waiting)
+			m_SaguasLoginSkipped = true;
+	}
+	Box.HSplitTop(ROW_HEIGHT, &Row, &Box);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLoginScreen, Row, Localize("Show this screen on startup"), &g_Config.m_SgLoginScreen);
+}
+
+void CMenus::RenderSettingsSaguasAchievements(CUIRect &MainView)
+{
+	CSaguasAccount &Account = GameClient()->m_SaguasAccount;
+	// Logging in or out here must not bring up the login screen of the start menu.
+	m_SaguasLoginSkipped = true;
+
+	if(!Account.IsConfigured())
+	{
+		CUIRect InfoCard = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, "Discord");
+		SaguasLabel(Ui(), TextRender(), SaguasRow(&InfoCard), Localize("Achievements are not available yet."), 11.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
+		return;
+	}
+
+	CUIRect Row;
+	const auto DoAction = [&](CButtonContainer *pId, const char *pText, const ColorRGBA &Color) {
+		CUIRect Action;
+		Row.VSplitRight(130.0f, &Row, &Action);
+		Row.VSplitRight(8.0f, &Row, nullptr);
+		Action.HMargin(2.0f, &Action);
+		return DoButton_Menu(pId, pText, 0, &Action, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.3f, Color) != 0;
+	};
+
+	const CSaguasAccount::ELogin Login = Account.Login();
+	const bool LoggedIn = Login == CSaguasAccount::ELogin::LOGGED_IN;
+	const bool ShowError = Account.Error()[0] != '\0';
+	const bool ShowRoleHint = LoggedIn && (Account.NotMember() || Account.RoleError());
+	const bool ShowKog = LoggedIn && Account.IsLoaded();
+	const bool Linked = Account.KogName()[0] != '\0';
+	constexpr float AccountRowHeight = 28.0f;
+	const int NumRows = 1 + (ShowError ? 1 : 0) + (ShowRoleHint ? 1 : 0) + (ShowKog ? (Linked ? 1 : 2) : 0) + (LoggedIn ? 0 : 1);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, (float)NumRows * AccountRowHeight, Localize("Account"));
+
+	static CButtonContainer s_AccountButton, s_InviteButton, s_KogButton;
+	char aText[256];
+	Row = SaguasRow(&Card, AccountRowHeight);
+	if(LoggedIn)
+	{
+		const bool LogoutClicked = DoAction(&s_AccountButton, Localize("Log out"), MenuStyle::SurfaceElevated);
+		if(Account.IsLoaded())
+			str_format(aText, sizeof(aText), "Discord: %s", Account.Name());
+		else
+			str_copy(aText, ShowError ? "Discord" : Localize("Loading..."));
+		Ui()->DoLabel(&Row, aText, 12.0f, TEXTALIGN_ML);
+		if(LogoutClicked)
+		{
+			Account.Logout();
+			return;
+		}
+	}
+	else if(Login == CSaguasAccount::ELogin::WAITING)
+	{
+		if(DoAction(&s_AccountButton, Localize("Cancel"), MenuStyle::SurfaceElevated))
+			Account.CancelLogin();
+		str_format(aText, sizeof(aText), "%s %s", Localize("Continue in your browser and check this code:"), Account.LoginCode());
+		SaguasLabel(Ui(), TextRender(), Row, aText, 11.5f, TEXTALIGN_ML, MenuStyle::Link);
+	}
+	else
+	{
+		if(DoAction(&s_AccountButton, Login == CSaguasAccount::ELogin::STARTING ? Localize("Connecting...") : Localize("Log in with Discord"), MenuStyle::Accent))
+			Account.StartLogin();
+		SaguasLabel(Ui(), TextRender(), Row, Localize("Log in to receive your roles."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	}
+
+	if(ShowKog)
+	{
+		static char s_aKogName[64] = "";
+		static CLineInput s_KogNameInput;
+		if(!Linked)
+			SaguasLabel(Ui(), TextRender(), SaguasRow(&Card, AccountRowHeight), Localize("Enter your KoG name to receive achievements and Discord roles."), 11.5f, TEXTALIGN_ML, MenuStyle::Link);
+		Row = SaguasRow(&Card, AccountRowHeight);
+		const char *pAction = Account.IsBusy() ? Localize("Loading...") : (Linked ? Localize("Refresh") : Localize("Link name"));
+		const bool KogClicked = DoAction(&s_KogButton, pAction, Linked ? MenuStyle::SurfaceElevated : MenuStyle::Accent);
+		if(Linked)
+		{
+			str_format(aText, sizeof(aText), "KoG: %s", Account.KogName());
+			Ui()->DoLabel(&Row, aText, 12.0f, TEXTALIGN_ML);
+		}
+		else
+		{
+			s_KogNameInput.SetBuffer(s_aKogName, sizeof(s_aKogName));
+			s_KogNameInput.SetEmptyText(Localize("Type your KoG name"));
+			const CUIRect Field = SaguasFieldRow(Ui(), TextRender(), Row, Localize("Cannot be changed later"), Row.w * 0.55f);
+			Ui()->DoEditBox(&s_KogNameInput, &Field, 12.0f, IGraphics::CORNER_ALL);
+		}
+		if(KogClicked)
+		{
+			// The name is permanent, so only link what the player typed.
+			if(Linked || str_utf8_skip_whitespaces(s_aKogName)[0] != '\0')
+				Account.Sync(Linked ? Account.KogName() : s_aKogName);
+			else
+				Ui()->SetActiveItem(&s_KogNameInput);
+		}
+	}
+	if(ShowRoleHint)
+	{
+		Row = SaguasRow(&Card, AccountRowHeight);
+		if(Account.NotMember() && Account.HasInvite() && DoAction(&s_InviteButton, Localize("Join the server"), MenuStyle::Accent))
+			Account.OpenInvite();
+		SaguasLabel(Ui(), TextRender(), Row, Account.NotMember() ? Localize("Join our Discord server to receive your roles.") : Localize("Discord did not accept a role. We will try again later."), 11.0f, TEXTALIGN_ML, MenuStyle::Warning);
+	}
+	if(ShowError)
+		SaguasLabel(Ui(), TextRender(), SaguasRow(&Card, AccountRowHeight), Account.Error(), 11.0f, TEXTALIGN_ML, MenuStyle::Danger);
+	if(!LoggedIn)
+	{
+		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLoginScreen, SaguasRow(&Card), Localize("Show the login screen on startup"), &g_Config.m_SgLoginScreen);
+		return;
+	}
+
+	const std::vector<CSaguasAccount::SAchievement> &vAchievements = Account.Achievements();
+	if(vAchievements.empty())
+		return;
+	const int NumUnlocked = (int)std::count_if(vAchievements.begin(), vAchievements.end(), [](const auto &Achievement) { return Achievement.m_Unlocked; });
+	str_format(aText, sizeof(aText), "%d / %d", NumUnlocked, (int)vAchievements.size());
+	constexpr float AchievementHeight = 42.0f;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, (float)vAchievements.size() * AchievementHeight, Localize("Achievements"), aText);
+	for(const CSaguasAccount::SAchievement &Achievement : vAchievements)
+	{
+		CUIRect Icon, Info, State, Line;
+		Row = SaguasRow(&Card, AchievementHeight);
+		Row.HSplitBottom(8.0f, &Row, nullptr);
+		Row.VSplitLeft(Row.h, &Icon, &Info);
+		Info.VSplitLeft(10.0f, nullptr, &Info);
+		Info.VSplitRight(110.0f, &Info, &State);
+		Icon.Draw(Achievement.m_Unlocked ? MenuStyle::Accent : MenuStyle::SurfaceElevated, IGraphics::CORNER_ALL, 6.0f);
+		SaguasIcon(Ui(), TextRender(), Icon, Achievement.m_Unlocked ? ICON_MEDAL : FontIcon::LOCK, 14.0f, Achievement.m_Unlocked ? TextRender()->DefaultTextColor() : MenuStyle::TextMuted);
+
+		Info.HSplitTop(15.0f, &Line, &Info);
+		Ui()->DoLabel(&Line, Achievement.m_Name.c_str(), 12.0f, TEXTALIGN_ML);
+		Info.HSplitTop(12.0f, &Line, &Info);
+		SaguasLabel(Ui(), TextRender(), Line, Achievement.m_Description.c_str(), 9.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+		Info.HSplitBottom(3.0f, nullptr, &Line);
+		Line.Draw(MenuStyle::TextMuted.WithMultipliedAlpha(0.35f), IGraphics::CORNER_ALL, 1.5f);
+		Line.w *= std::clamp((float)Achievement.m_Progress / (float)Achievement.m_Target, 0.0f, 1.0f);
+		if(Line.w > 0.0f)
+			Line.Draw(MenuStyle::Success, IGraphics::CORNER_ALL, 1.5f);
+
+		ColorRGBA StateColor = MenuStyle::Success;
+		if(!Achievement.m_Unlocked)
+		{
+			str_format(aText, sizeof(aText), "%d / %d", Achievement.m_Progress, Achievement.m_Target);
+			StateColor = MenuStyle::TextMuted;
+		}
+		else if(!Achievement.m_HasRole)
+		{
+			str_copy(aText, Localize("Unlocked"));
+		}
+		else if(Achievement.m_RoleGiven)
+		{
+			str_copy(aText, Localize("Role received"));
+		}
+		else
+		{
+			str_copy(aText, Localize("Role pending"));
+			StateColor = MenuStyle::Warning;
+		}
+		SaguasLabel(Ui(), TextRender(), State, aText, 11.0f, TEXTALIGN_MR, StateColor);
+	}
 }

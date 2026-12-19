@@ -60,6 +60,7 @@
 #include "components/particles.h"
 #include "components/players.h"
 #include "components/race_demo.h"
+#include "components/saguas_account.h"
 #include "components/saguas_alerts.h"
 #include "components/saguas_badge.h"
 #include "components/saguas_focus.h"
@@ -192,10 +193,12 @@ public:
 
 	CPlayers m_Players;
 	CNamePlates m_NamePlates;
+	CSaguasAccount m_SaguasAccount;
 	CSaguasAlerts m_SaguasAlerts;
 	CSaguasBadge m_SaguasBadge;
 	CSaguasFocus m_SaguasFocus;
 	CSaguasKog m_SaguasKog;
+	CSaguasKog m_SaguasKogAccount{false}; // profile of the logged in player
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
 	CSaguasPresence m_SaguasPresence;

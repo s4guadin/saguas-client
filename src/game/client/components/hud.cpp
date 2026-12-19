@@ -25,7 +25,9 @@
 #include <game/layers.h>
 #include <game/localization.h>
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 
 CHud::CHud()
 {
@@ -1258,6 +1260,30 @@ void CHud::RenderNinjaBarPos(const float x, float y, const float Width, const fl
 	Graphics()->WrapNormal();
 }
 
+// The server only sends how many players are watching, not who. Everyone in
+// spectator mode may be watching, so the names are certain if the numbers match.
+std::vector<int> CHud::FindSpectators(int Count, bool *pCertain) const
+{
+	std::vector<int> vIds;
+	for(const CNetObj_PlayerInfo *pInfo : GameClient()->m_Snap.m_apPlayerInfos)
+	{
+		if(pInfo == nullptr || pInfo->m_ClientId == GameClient()->m_Snap.m_LocalClientId)
+			continue;
+		const int ClientId = pInfo->m_ClientId;
+		if(Client()->IsSixup())
+		{
+			if(Client()->m_TranslationContext.m_aClients[ClientId].m_PlayerFlags7 & protocol7::PLAYERFLAG_WATCHING)
+				vIds.push_back(ClientId);
+			continue;
+		}
+		const CGameClient::CClientData &ClientData = GameClient()->m_aClients[ClientId];
+		if(!ClientData.m_Afk && (ClientData.m_Paused || ClientData.m_Spec || pInfo->m_Team == TEAM_SPECTATORS))
+			vIds.push_back(ClientId);
+	}
+	*pCertain = (int)vIds.size() == Count;
+	return vIds;
+}
+
 void CHud::RenderSpectatorCount()
 {
 	if(!g_Config.m_ClShowhudSpectatorCount)
@@ -1323,6 +1349,51 @@ void CHud::RenderSpectatorCount()
 	if(g_Config.m_ClShowhudDummyActions && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER) && Client()->DummyConnected())
 	{
 		StartY = StartY - 29.0f - 4; // dummy actions height and padding
+	}
+
+	if(g_Config.m_SgSpectatorNames)
+	{
+		bool Certain;
+		const std::vector<int> vSpectators = FindSpectators(Count, &Certain);
+		constexpr int MaxRows = 5;
+		constexpr float NameSize = 5.0f;
+		constexpr float RowHeight = 7.0f;
+		constexpr float MaxNameWidth = 60.0f;
+
+		std::vector<std::string> vRows;
+		for(const int ClientId : vSpectators)
+		{
+			if((int)vRows.size() == MaxRows - 1 && (int)vSpectators.size() > MaxRows)
+			{
+				vRows.push_back("+" + std::to_string(vSpectators.size() - vRows.size()));
+				break;
+			}
+			vRows.push_back(std::string(GameClient()->m_aClients[ClientId].m_aName) + (Certain ? "" : " ?"));
+		}
+		if(!vRows.empty())
+		{
+			float NamesWidth = 0.0f;
+			for(const std::string &Row : vRows)
+				NamesWidth = std::max(NamesWidth, std::min(TextRender()->TextWidth(NameSize, Row.c_str()), MaxNameWidth));
+			const float NamesHeight = (float)vRows.size() * RowHeight + 3.0f;
+			StartY -= NamesHeight + 1.0f;
+			const float NamesX = m_Width - NamesWidth - 6.0f;
+			float NameY = StartY + BoxHeight + 1.0f;
+			Graphics()->DrawRect(NamesX, NameY, NamesWidth + 6.0f, NamesHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 4.0f);
+			NameY += 2.0f;
+			TextRender()->TextColor(TextRender()->DefaultTextColor().WithAlpha(Certain ? 1.0f : 0.6f));
+			for(const std::string &Row : vRows)
+			{
+				CTextCursor Cursor;
+				Cursor.SetPosition(vec2(NamesX + 3.0f, NameY));
+				Cursor.m_FontSize = NameSize;
+				Cursor.m_Flags = TEXTFLAG_RENDER | TEXTFLAG_STOP_AT_END | TEXTFLAG_ELLIPSIS_AT_END;
+				Cursor.m_LineWidth = NamesWidth + 0.5f;
+				TextRender()->TextEx(&Cursor, Row.c_str());
+				NameY += RowHeight;
+			}
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
+		}
 	}
 
 	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);

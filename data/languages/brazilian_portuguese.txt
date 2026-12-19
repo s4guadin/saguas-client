@@ -3467,3 +3467,105 @@ Saves
 Last finish
 == Última conclusão
 
+The login expired. Try again.
+== O login expirou. Tente de novo.
+
+The achievements server did not answer. Try again later.
+== O servidor de conquistas não respondeu. Tente mais tarde.
+
+You cancelled the login on Discord.
+== Você cancelou o login no Discord.
+
+Your session ended. Log in again.
+== Sua sessão terminou. Entre de novo.
+
+This KoG name is already linked to another Discord account.
+== Este nick do KoG já está ligado a outra conta do Discord.
+
+Your account is already linked to another KoG name.
+== Sua conta já está ligada a outro nick do KoG.
+
+Wait a few seconds before updating again.
+== Espere alguns segundos antes de atualizar de novo.
+
+Achievement unlocked: %s
+== Conquista desbloqueada: %s
+
+Achievements
+== Conquistas
+
+Complete goals on KoG and receive roles on Discord.
+== Cumpra objetivos no KoG e receba cargos no Discord.
+
+Continue in your browser and check this code:
+== Continue no navegador e confira este código:
+
+Open the page again
+== Abrir a página de novo
+
+Log in with Discord
+== Entrar com Discord
+
+Continue without logging in
+== Continuar sem login
+
+Show this screen on startup
+== Mostrar esta tela ao abrir
+
+Show the login screen on startup
+== Mostrar a tela de login ao abrir
+
+Achievements are not available yet.
+== As conquistas ainda não estão disponíveis.
+
+Account
+== Conta
+
+Log out
+== Sair da conta
+
+Log in to receive your roles.
+== Entre para receber seus cargos.
+
+Link name
+== Vincular nick
+
+Enter your KoG name to receive achievements and Discord roles.
+== Coloque seu nick do KoG para receber as conquistas e os cargos no Discord.
+
+Type your KoG name
+== Digite seu nick do KoG
+
+Cannot be changed later
+== Não dá para trocar depois
+
+Join the server
+== Entrar no servidor
+
+Join our Discord server to receive your roles.
+== Entre no nosso servidor do Discord para receber seus cargos.
+
+Discord did not accept a role. We will try again later.
+== O Discord não aceitou um cargo. Vamos tentar de novo mais tarde.
+
+Unlocked
+== Desbloqueada
+
+Role received
+== Cargo recebido
+
+Role pending
+== Cargo pendente
+
+Refresh
+== Atualizar
+
+Show who is watching you
+== Mostrar quem está te observando
+
+Names below the eye. A ? marks players who may be watching.
+== Nomes embaixo do olhinho. O ? marca quem talvez esteja observando.
+
++%d in the room
+== +%d na sala
+

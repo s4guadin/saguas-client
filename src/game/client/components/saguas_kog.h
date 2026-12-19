@@ -62,7 +62,9 @@ public:
 		STeammate m_aTeammates[10];
 	};
 
-	CSaguasKog() = default;
+	// The stats tab remembers the last search and repeats it on startup.
+	explicit CSaguasKog(bool RememberSearch = true) :
+		m_RememberSearch(RememberSearch) {}
 	~CSaguasKog() override;
 	int Sizeof() const override { return sizeof(*this); }
 
@@ -116,6 +118,7 @@ private:
 	char m_aStatusText[192] = "";
 	EStatus m_Status = EStatus::IDLE;
 	SProfile m_Profile;
+	bool m_RememberSearch;
 	bool m_StartupAttempted = false;
 };
 

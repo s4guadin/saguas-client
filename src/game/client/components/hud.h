@@ -10,6 +10,8 @@
 
 #include <game/client/component.h>
 
+#include <vector>
+
 struct SScoreInfo
 {
 	SScoreInfo()
@@ -79,6 +81,7 @@ class CHud : public CComponent
 
 	int m_LastSpectatorCountTick;
 	void RenderSpectatorCount();
+	std::vector<int> FindSpectators(int Count, bool *pCertain) const;
 	void RenderDummyActions();
 	void RenderMovementInformation();
 

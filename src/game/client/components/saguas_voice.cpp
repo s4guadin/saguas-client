@@ -16,6 +16,8 @@
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
+#include <generated/protocol.h>
+
 #include <game/client/components/binds.h>
 #include <game/client/components/chat.h>
 #include <game/client/components/console.h>
@@ -24,6 +26,7 @@
 #include <game/client/components/scoreboard.h>
 #include <game/client/gameclient.h>
 #include <game/client/lineinput.h>
+#include <game/client/render.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
 
@@ -66,6 +69,11 @@ static constexpr VoiceSocket INVALID_VOICE_SOCKET = -1;
 
 namespace
 {
+	// Icons of the bundled Font Awesome font that have no FontIcon constant.
+	constexpr const char *ICON_MICROPHONE = "\uF130";
+	constexpr const char *ICON_MICROPHONE_SLASH = "\uF131";
+	constexpr const char *ICON_USER = "\uF007";
+
 	constexpr const char *VOICE_TOPIC_PREFIX = "saguas/v1/voice/";
 	constexpr int MQTT_KEEPALIVE_SECONDS = 45;
 	constexpr int64_t PING_INTERVAL_SECONDS = 20;
@@ -657,93 +665,169 @@ void CSaguasVoice::OnRender()
 	if(GameClient()->m_Menus.IsActive() || GameClient()->m_GameConsole.IsActive() || GameClient()->m_Scoreboard.IsActive())
 		return;
 
-	std::vector<SPeerView> Peers;
-	GetPeers(Peers);
-	const bool SelfSpeaking = IsTransmitting();
+	struct SOverlayRow
+	{
+		const char *m_pName;
+		const CTeeRenderInfo *m_pTee;
+		bool m_Speaking;
+		bool m_Self;
+	};
+	std::vector<SPeerView> vPeers;
+	GetPeers(vPeers);
+	// Show the people who are talking even if the room does not fit.
+	std::stable_partition(vPeers.begin(), vPeers.end(), [](const SPeerView &Peer) { return Peer.m_Speaking; });
+
+	const auto FindTee = [this](const char *pName) -> const CTeeRenderInfo * {
+		for(const CNetObj_PlayerInfo *pInfo : GameClient()->m_Snap.m_apPlayerInfos)
+		{
+			if(pInfo == nullptr)
+				continue;
+			const auto &ClientData = GameClient()->m_aClients[pInfo->m_ClientId];
+			if(SanitizeVoiceName(ClientData.m_aName) == pName)
+				return &ClientData.m_RenderInfo;
+		}
+		return nullptr;
+	};
+
+	constexpr size_t MaxPeerRows = 7;
+	const size_t NumPeerRows = std::min(vPeers.size(), MaxPeerRows);
+	std::vector<SOverlayRow> vRows;
+	vRows.push_back({Localize("You"), FindTee(SanitizeVoiceName(Client()->PlayerName()).c_str()), IsTransmitting(), true});
+	for(size_t i = 0; i < NumPeerRows; i++)
+		vRows.push_back({vPeers[i].m_aName, FindTee(vPeers[i].m_aName), vPeers[i].m_Speaking, false});
+
+	char aFooter[96] = "";
+	if(vPeers.empty())
+		str_copy(aFooter, Localize("nobody else in the room"));
+	else if(vPeers.size() > NumPeerRows)
+		str_format(aFooter, sizeof(aFooter), Localize("+%d in the room"), (int)(vPeers.size() - NumPeerRows));
 
 	const CScreenRect PreviousScreen = Graphics()->GetScreen();
 	const CUIRect *pScreen = Ui()->Screen();
 	Graphics()->MapScreenToSize(pScreen->w, pScreen->h);
-
-	const float Scale = std::clamp(pScreen->h / 720.0f, 0.75f, 1.35f);
-	const float FontSize = 9.0f * Scale;
-	const float RowH = 13.0f * Scale;
-	const float Dot = 5.0f * Scale;
-	const float DotGap = 5.0f * Scale;
-	const float Pad = 8.0f * Scale;
-
 	const ColorRGBA OldTextColor = TextRender()->GetTextColor();
 	const ColorRGBA OldTextOutline = TextRender()->GetTextOutlineColor();
-
-	char aTitle[96];
-	str_format(aTitle, sizeof(aTitle), "%s - %s", Localize("Voice"), RoomName());
-
-	struct SOverlayRow
-	{
-		char m_aText[80];
-		bool m_Speaking;
-		bool m_Empty;
-	};
-	std::vector<SOverlayRow> Rows;
-	{
-		SOverlayRow Self{};
-		if(SelfSpeaking)
-			str_format(Self.m_aText, sizeof(Self.m_aText), "%s (%s)", Localize("You"), Localize("talking"));
-		else
-			str_copy(Self.m_aText, Localize("You"), sizeof(Self.m_aText));
-		Self.m_Speaking = SelfSpeaking;
-		Rows.push_back(Self);
-	}
-	for(const SPeerView &Peer : Peers)
-	{
-		SOverlayRow Row{};
-		if(Peer.m_Speaking)
-			str_format(Row.m_aText, sizeof(Row.m_aText), "%s (%s)", Peer.m_aName, Localize("talking"));
-		else
-			str_copy(Row.m_aText, Peer.m_aName, sizeof(Row.m_aText));
-		Row.m_Speaking = Peer.m_Speaking;
-		Rows.push_back(Row);
-	}
-	if(Peers.empty())
-	{
-		SOverlayRow Empty{};
-		str_copy(Empty.m_aText, Localize("nobody else in the room"), sizeof(Empty.m_aText));
-		Empty.m_Empty = true;
-		Rows.push_back(Empty);
-	}
-
-	float MaxText = TextRender()->TextWidth(FontSize, aTitle);
-	for(const SOverlayRow &Row : Rows)
-		MaxText = std::max(MaxText, TextRender()->TextWidth(FontSize, Row.m_aText));
-
-	const float PanelWidth = Pad * 2.0f + Dot + DotGap + MaxText;
-	const float PanelHeight = Pad * 2.0f + (float)Rows.size() * RowH + 2.0f * Scale;
-	const float PanelX = pScreen->x + pScreen->w - PanelWidth - 10.0f * Scale;
-	const float PanelY = pScreen->y + 10.0f * Scale;
-
-	Graphics()->TextureClear();
-	Graphics()->DrawRect(PanelX, PanelY, PanelWidth, PanelHeight, WithAlpha(MenuStyle::Border, 0.85f), IGraphics::CORNER_ALL, 6.0f * Scale);
-	Graphics()->DrawRect(PanelX + 1.0f, PanelY + 1.0f, PanelWidth - 2.0f, PanelHeight - 2.0f, WithAlpha(MenuStyle::Panel, 0.88f), IGraphics::CORNER_ALL, 5.0f * Scale);
-	Graphics()->DrawRect(PanelX + 1.0f, PanelY + 6.0f * Scale, 2.0f * Scale, PanelHeight - 12.0f * Scale, WithAlpha(MenuStyle::Accent, 0.85f), IGraphics::CORNER_ALL, 1.0f * Scale);
-
 	TextRender()->TextOutlineColor(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f));
-	TextRender()->TextColor(WithAlpha(MenuStyle::Link, 0.96f));
-	TextRender()->Text(PanelX + Pad + Dot + DotGap, PanelY + Pad, FontSize, aTitle);
 
-	float Y = PanelY + Pad + RowH + 2.0f * Scale;
-	for(const SOverlayRow &Row : Rows)
+	constexpr float FontSize = 10.0f;
+	constexpr float HeaderHeight = 20.0f;
+	constexpr float RowHeight = 21.0f;
+	constexpr float FooterHeight = 15.0f;
+	constexpr float Padding = 6.0f;
+	constexpr float AvatarSize = 17.0f;
+	constexpr float StateWidth = 16.0f;
+
+	char aCount[16];
+	str_format(aCount, sizeof(aCount), "%d", (int)vPeers.size() + 1);
+
+	// The width follows the names within limits. Longer names are cut.
+	float ContentWidth = 18.0f + TextRender()->TextWidth(FontSize, RoomName()) + 24.0f;
+	for(const SOverlayRow &Row : vRows)
+		ContentWidth = std::max(ContentWidth, AvatarSize + 6.0f + TextRender()->TextWidth(FontSize, Row.m_pName) + 4.0f + StateWidth);
+	if(aFooter[0] != '\0')
+		ContentWidth = std::max(ContentWidth, TextRender()->TextWidth(8.5f, aFooter));
+
+	CUIRect Panel;
+	Panel.w = std::clamp(ContentWidth + 2.0f * Padding + 2.0f, 118.0f, 176.0f);
+	Panel.h = HeaderHeight + 3.0f + (float)vRows.size() * RowHeight + (aFooter[0] != '\0' ? FooterHeight : 0.0f) + 3.0f;
+	Panel.x = pScreen->x + pScreen->w - Panel.w - 8.0f;
+	Panel.y = pScreen->y + 8.0f;
+
+	const auto DrawLabel = [this](const CUIRect &Rect, const char *pText, float Size, int Align, const ColorRGBA &Color) {
+		SLabelProperties Props;
+		Props.m_MaxWidth = Rect.w;
+		Props.m_EllipsisAtEnd = true;
+		TextRender()->TextColor(Color);
+		Ui()->DoLabel(&Rect, pText, Size, Align, Props);
+	};
+	const auto DrawIcon = [this](const CUIRect &Rect, const char *pIcon, float Size, const ColorRGBA &Color) {
+		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+		TextRender()->TextColor(Color);
+		Ui()->DoLabel(&Rect, pIcon, Size, TEXTALIGN_MC);
+		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+	};
+
+	MenuStyle::PanelBorder(Panel, WithAlpha(MenuStyle::Panel, 0.85f), 7.0f);
+	Panel.Margin(1.0f, &Panel);
+
+	CUIRect Header, Icon, Count;
+	Panel.HSplitTop(HeaderHeight - 1.0f, &Header, &Panel);
+	Header.Draw(WithAlpha(MenuStyle::SurfaceElevated, 0.9f), IGraphics::CORNER_T, 6.0f);
+	Header.VMargin(Padding, &Header);
+	Header.VSplitLeft(12.0f, &Icon, &Header);
+	Header.VSplitLeft(6.0f, nullptr, &Header);
+	Header.VSplitRight(18.0f, &Header, &Count);
+	Header.VSplitRight(4.0f, &Header, nullptr);
+	DrawIcon(Icon, ICON_MICROPHONE, 10.0f, MenuStyle::Success);
+	DrawLabel(Header, RoomName(), FontSize, TEXTALIGN_ML, MenuStyle::Link);
+	DrawLabel(Count, aCount, FontSize, TEXTALIGN_MR, MenuStyle::TextMuted);
+
+	Panel.HSplitTop(3.0f, nullptr, &Panel);
+	const float Time = Client()->GlobalTime();
+	for(size_t i = 0; i < vRows.size(); i++)
 	{
-		Graphics()->TextureClear();
-		const ColorRGBA DotColor = Row.m_Speaking ? MenuStyle::Warning : (Row.m_Empty ? WithAlpha(MenuStyle::TextMuted, 0.35f) : WithAlpha(MenuStyle::TextMuted, 0.75f));
-		Graphics()->DrawRect(PanelX + Pad, Y + (RowH - Dot) * 0.5f, Dot, Dot, DotColor, IGraphics::CORNER_ALL, Dot * 0.5f);
-		if(Row.m_Empty)
-			TextRender()->TextColor(WithAlpha(MenuStyle::TextMuted, 0.75f));
-		else if(Row.m_Speaking)
-			TextRender()->TextColor(ColorRGBA(1.0f, 0.95f, 0.65f, 0.98f));
+		const SOverlayRow &Row = vRows[i];
+		CUIRect Line, Avatar, State;
+		Panel.HSplitTop(RowHeight, &Line, &Panel);
+		if(Row.m_Speaking)
+		{
+			CUIRect Highlight;
+			Line.Margin(1.0f, &Highlight);
+			Highlight.Draw(WithAlpha(MenuStyle::Accent, 0.28f), IGraphics::CORNER_ALL, 5.0f);
+		}
+		Line.VMargin(Padding, &Line);
+		Line.VSplitLeft(AvatarSize, &Avatar, &Line);
+		Line.VSplitLeft(6.0f, nullptr, &Line);
+		Line.VSplitRight(StateWidth, &Line, &State);
+		Line.VSplitRight(4.0f, &Line, nullptr);
+		Avatar.HMargin((RowHeight - AvatarSize) / 2.0f, &Avatar);
+
+		// Avatar: the tee if the player is on this server, with a green ring while talking.
+		if(Row.m_Speaking)
+		{
+			CUIRect Ring;
+			Avatar.Margin(-1.5f, &Ring);
+			Ring.Draw(MenuStyle::Success, IGraphics::CORNER_ALL, Ring.w / 2.0f);
+		}
+		Avatar.Draw(WithAlpha(MenuStyle::SurfaceElevated, 1.0f), IGraphics::CORNER_ALL, AvatarSize / 2.0f);
+		if(Row.m_pTee != nullptr && (Row.m_pTee->Valid() || Row.m_pTee->m_aSixup[g_Config.m_ClDummy].PartTexture(protocol7::SKINPART_BODY).IsValid()))
+		{
+			CTeeRenderInfo TeeInfo = *Row.m_pTee;
+			TeeInfo.m_Size = AvatarSize * 1.2f;
+			RenderTools()->RenderIdleTeeAtCenter(&TeeInfo, Avatar.Center(), Row.m_Speaking ? EMOTE_HAPPY : EMOTE_NORMAL);
+		}
 		else
-			TextRender()->TextColor(WithAlpha(MenuStyle::TextSecondary, 0.95f));
-		TextRender()->Text(PanelX + Pad + Dot + DotGap, Y + 1.0f * Scale, FontSize, Row.m_aText);
-		Y += RowH;
+		{
+			DrawIcon(Avatar, ICON_USER, 8.5f, MenuStyle::TextMuted);
+		}
+
+		DrawLabel(Line, Row.m_pName, FontSize, TEXTALIGN_ML, Row.m_Speaking ? TextRender()->DefaultTextColor() : MenuStyle::TextSecondary);
+
+		if(Row.m_Speaking)
+		{
+			constexpr float BarWidth = 2.0f;
+			for(int Bar = 0; Bar < 3; Bar++)
+			{
+				CUIRect Level;
+				Level.w = BarWidth;
+				Level.h = 4.0f + 6.0f * std::abs(std::sin(Time * 7.0f + (float)Bar * 1.1f + (float)i));
+				Level.x = State.x + State.w - (float)(3 - Bar) * (BarWidth + 1.5f);
+				Level.y = State.y + (State.h - Level.h) / 2.0f;
+				Level.Draw(MenuStyle::Success, IGraphics::CORNER_ALL, BarWidth / 2.0f);
+			}
+		}
+		else if(Row.m_Self && g_Config.m_SgVoiceMute)
+		{
+			DrawIcon(State, ICON_MICROPHONE_SLASH, 10.0f, MenuStyle::Danger);
+		}
+	}
+
+	if(aFooter[0] != '\0')
+	{
+		CUIRect Footer;
+		Panel.HSplitTop(FooterHeight, &Footer, &Panel);
+		Footer.VMargin(Padding, &Footer);
+		DrawLabel(Footer, aFooter, 8.5f, TEXTALIGN_MC, MenuStyle::TextMuted);
 	}
 
 	TextRender()->TextColor(OldTextColor);

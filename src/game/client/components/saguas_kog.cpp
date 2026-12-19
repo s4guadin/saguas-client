@@ -108,7 +108,8 @@ bool CSaguasKog::Search(const char *pPlayer)
 	}
 
 	str_copy(m_aQuery, Player.c_str(), sizeof(m_aQuery));
-	str_copy(g_Config.m_SgKogPlayer, Player.c_str(), sizeof(g_Config.m_SgKogPlayer));
+	if(m_RememberSearch)
+		str_copy(g_Config.m_SgKogPlayer, Player.c_str(), sizeof(g_Config.m_SgKogPlayer));
 
 	m_Profile = SProfile{};
 	m_bRetried = false;
@@ -209,7 +210,7 @@ void CSaguasKog::StartApiRequest()
 
 void CSaguasKog::OnUpdate()
 {
-	if(!m_StartupAttempted)
+	if(m_RememberSearch && !m_StartupAttempted)
 	{
 		m_StartupAttempted = true;
 		const char *pName = g_Config.m_SgKogPlayer;

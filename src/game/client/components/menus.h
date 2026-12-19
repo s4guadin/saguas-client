@@ -608,6 +608,10 @@ protected:
 	void RenderSettingsSaguasFocus(CUIRect &MainView);
 	void RenderSettingsSaguasVoice(CUIRect &MainView);
 	void RenderSettingsSaguasCredits(CUIRect &MainView);
+	void RenderSettingsSaguasAchievements(CUIRect &MainView);
+	bool ShowSaguasLogin();
+	void RenderSaguasLogin(CUIRect Screen);
+	bool m_SaguasLoginSkipped = false;
 
 	// found in menus_settings_mapstats.cpp
 	void RenderSettingsMapStats(CUIRect MainView);
