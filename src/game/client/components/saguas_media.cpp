@@ -1103,7 +1103,7 @@ void CSaguasMedia::StopProvider()
 
 void CSaguasMedia::OnInit()
 {
-	m_LogoTexture = Graphics()->LoadTexture("gui_logo.png", IStorage::TYPE_ALL);
+	m_SymbolTexture = Graphics()->LoadTexture("saguas_badge.png", IStorage::TYPE_ALL);
 	m_pProvider = std::make_unique<CProvider>(this);
 	m_pProvider->Start();
 }
@@ -1112,7 +1112,7 @@ void CSaguasMedia::OnShutdown()
 {
 	StopProvider();
 	RestoreCursor();
-	Graphics()->UnloadTexture(&m_LogoTexture);
+	Graphics()->UnloadTexture(&m_SymbolTexture);
 	Graphics()->UnloadTexture(&m_CoverTexture);
 }
 
@@ -1120,6 +1120,7 @@ void CSaguasMedia::OnReset()
 {
 	RestoreCursor();
 	m_Transition = 0.0f;
+	m_TransitionSpeed = 0.0f;
 	m_Seeking = false;
 	m_SeekPreview = 0.0;
 }
@@ -1203,23 +1204,23 @@ void CSaguasMedia::OnRender()
 	Delta = std::clamp(Delta, 0.0f, 0.1f);
 	m_LastFrameNs = Now;
 
-	const float Step = Delta / 0.18f;
-	if(m_Transition < Target)
-		m_Transition = std::min(Target, m_Transition + Step);
-	else
-		m_Transition = std::max(Target, m_Transition - Step);
-
-	const float Transition = m_Transition * m_Transition * (3.0f - 2.0f * m_Transition);
-	const float Scale = std::clamp(g_Config.m_SgMediaPlayerScale / 100.0f, 0.5f, 1.5f);
-
-	if(Transition < 0.999f)
-		RenderCompact(1.0f - Transition, Scale);
-
-	if(Transition <= 0.001f)
+	// Spring with a small overshoot. Small steps keep it stable at low frame rates.
+	constexpr float Stiffness = 300.0f;
+	constexpr float Damping = 25.0f;
+	constexpr float MaxStep = 1.0f / 240.0f;
+	for(float Left = Delta; Left > 0.0f; Left -= MaxStep)
 	{
-		Graphics()->MapScreen(PreviousScreen);
-		return;
+		const float Step = std::min(Left, MaxStep);
+		m_TransitionSpeed += ((Target - m_Transition) * Stiffness - m_TransitionSpeed * Damping) * Step;
+		m_Transition += m_TransitionSpeed * Step;
 	}
+	if(absolute(Target - m_Transition) < 0.001f && absolute(m_TransitionSpeed) < 0.01f)
+	{
+		m_Transition = Target;
+		m_TransitionSpeed = 0.0f;
+	}
+
+	const float Scale = std::clamp(g_Config.m_SgMediaPlayerScale / 100.0f, 0.5f, 1.5f);
 
 	SMediaState State;
 	bool NewCover = false;
@@ -1251,7 +1252,31 @@ void CSaguasMedia::OnRender()
 	if(NewCover)
 		UploadCover(State);
 
-	RenderExpanded(State, Transition, Scale, ChatActive);
+	const float WaveTarget = State.m_Active && State.m_Playing ? 1.0f : 0.0f;
+	m_WaveLevel += (WaveTarget - m_WaveLevel) * std::min(1.0f, Delta * 6.0f);
+	m_WaveTime += Delta;
+
+	const CUIRect *pScreen = Ui()->Screen();
+	Graphics()->MapScreenToSize(pScreen->w, pScreen->h);
+
+	// The symbol leaves first, then the content enters once the island has room for it.
+	const CUIRect Island = IslandRect(Scale);
+	const float CompactAlpha = std::clamp(1.0f - m_Transition / 0.35f, 0.0f, 1.0f);
+	const float ContentAlpha = std::clamp((m_Transition - 0.7f) / 0.3f, 0.0f, 1.0f);
+	RenderIsland(Island, Scale);
+	if(CompactAlpha > 0.0f)
+		RenderCompact(Island, CompactAlpha, Scale);
+	if(ContentAlpha > 0.0f)
+	{
+		Ui()->ClipEnable(&Island);
+		RenderExpanded(State, ContentAlpha, Scale, ChatActive);
+		Ui()->ClipDisable();
+	}
+	else
+	{
+		m_Seeking = false;
+	}
+
 	Graphics()->MapScreen(PreviousScreen);
 }
 
@@ -1277,38 +1302,83 @@ void CSaguasMedia::UploadCover(const SMediaState &State)
 	m_UploadedCoverSerial = State.m_CoverSerial;
 }
 
-void CSaguasMedia::RenderCompact(float Alpha, float Scale)
+CUIRect CSaguasMedia::IslandRect(float Scale) const
 {
 	const CUIRect *pScreen = Ui()->Screen();
-	Graphics()->MapScreenToSize(pScreen->w, pScreen->h);
+	const float Size = std::max(0.0f, m_Transition);
+	CUIRect Island;
+	Island.w = std::min(mix(22.0f * Scale, 380.0f * Scale, Size), pScreen->w - 8.0f);
+	Island.h = mix(32.0f * Scale, 68.0f * Scale, Size);
+	Island.x = pScreen->x + (pScreen->w - Island.w) * 0.5f;
+	Island.y = pScreen->y + 50.0f;
+	return Island;
+}
 
-	const float Height = 18.0f * Scale;
-	const float Width = Height * (840.0f / 334.0f);
-	const float X = pScreen->x + (pScreen->w - Width) * 0.5f;
-	const float Y = pScreen->y + 52.0f;
+void CSaguasMedia::RenderIsland(const CUIRect &Island, float Scale)
+{
+	// Only the symbol is visible while the chat is closed.
+	const float Alpha = std::clamp(m_Transition * 5.0f, 0.0f, 1.0f);
+	if(Alpha <= 0.0f)
+		return;
 
-	if(m_LogoTexture.IsValid())
+	const float Rounding = std::min(std::min(Island.w, Island.h) * 0.5f, 20.0f * Scale);
+	CUIRect Inner;
+	Island.Margin(1.0f, &Inner);
+	Graphics()->TextureClear();
+	Island.Draw(WithAlpha(MenuStyle::Border, Alpha), IGraphics::CORNER_ALL, Rounding);
+	Inner.Draw(WithAlpha(MenuStyle::Panel, Alpha), IGraphics::CORNER_ALL, Rounding - 1.0f);
+}
+
+void CSaguasMedia::RenderCompact(const CUIRect &Island, float Alpha, float Scale)
+{
+	const float CenterX = Island.x + Island.w * 0.5f;
+
+	// The symbol does not fill its square texture.
+	constexpr float U0 = 74.0f / 256.0f, U1 = 194.0f / 256.0f;
+	constexpr float V0 = 30.0f / 256.0f, V1 = 212.0f / 256.0f;
+	const float Height = 21.0f * Scale;
+	const float Width = Height * (U1 - U0) / (V1 - V0);
+	if(m_SymbolTexture.IsValid())
 	{
-		Graphics()->TextureSet(m_LogoTexture);
+		Graphics()->TextureSet(m_SymbolTexture);
 		Graphics()->QuadsBegin();
-		Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha * 0.85f);
-		IGraphics::CQuadItem Quad(X, Y, Width, Height);
-		Graphics()->QuadsDrawTL(&Quad, 1);
+		Graphics()->QuadsSetSubset(U0, V0, U1, V1);
+		// A soft shadow keeps the symbol readable on bright maps.
+		Graphics()->SetColor(0.0f, 0.0f, 0.0f, Alpha * 0.35f);
+		const IGraphics::CQuadItem Shadow(CenterX - Width * 0.5f + 0.8f, Island.y + 0.8f, Width, Height);
+		Graphics()->QuadsDrawTL(&Shadow, 1);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha * 0.8f);
+		const IGraphics::CQuadItem Symbol(CenterX - Width * 0.5f, Island.y, Width, Height);
+		Graphics()->QuadsDrawTL(&Symbol, 1);
 		Graphics()->QuadsEnd();
+		Graphics()->QuadsSetSubset(0.0f, 0.0f, 1.0f, 1.0f);
 	}
-	else
+
+	const float WaveAlpha = Alpha * m_WaveLevel;
+	if(WaveAlpha <= 0.01f)
+		return;
+
+	constexpr int NumBars = 5;
+	constexpr float aSpeeds[NumBars] = {5.1f, 7.3f, 6.2f, 8.1f, 5.7f};
+	const float BarWidth = 1.6f * Scale;
+	const float BarGap = 1.6f * Scale;
+	const float MaxBarHeight = 7.0f * Scale;
+	const float CenterY = Island.y + Height + 2.0f * Scale + MaxBarHeight * 0.5f;
+	const float StartX = CenterX - (NumBars * BarWidth + (NumBars - 1) * BarGap) * 0.5f;
+	Graphics()->TextureClear();
+	for(int i = 0; i < NumBars; i++)
 	{
-		TextRender()->TextColor(ColorRGBA(0.45f, 0.68f, 1.0f, Alpha * 0.9f));
-		TextRender()->TextOutlineColor(ColorRGBA(0.0f, 0.0f, 0.0f, Alpha * 0.35f));
-		const float TextWidth = TextRender()->TextWidth(11.0f * Scale, "SAGUAS");
-		TextRender()->Text(pScreen->x + (pScreen->w - TextWidth) * 0.5f, Y, 11.0f * Scale, "SAGUAS");
+		const float Wave = 0.5f + 0.35f * std::sin(m_WaveTime * aSpeeds[i] + i * 1.7f) + 0.15f * std::sin(m_WaveTime * aSpeeds[i] * 1.9f + i);
+		const float BarHeight = mix(BarWidth, MaxBarHeight, std::clamp(Wave, 0.0f, 1.0f) * m_WaveLevel);
+		const float X = StartX + i * (BarWidth + BarGap);
+		Graphics()->DrawRect(X + 0.6f, CenterY - BarHeight * 0.5f + 0.6f, BarWidth, BarHeight, ColorRGBA(0.0f, 0.0f, 0.0f, WaveAlpha * 0.35f), IGraphics::CORNER_ALL, BarWidth * 0.5f);
+		Graphics()->DrawRect(X, CenterY - BarHeight * 0.5f, BarWidth, BarHeight, WithAlpha(MenuStyle::Link, WaveAlpha * 0.85f), IGraphics::CORNER_ALL, BarWidth * 0.5f);
 	}
 }
 
 void CSaguasMedia::RenderExpanded(const SMediaState &State, float Alpha, float Scale, bool ChatActive)
 {
 	const CUIRect *pScreen = Ui()->Screen();
-	Graphics()->MapScreenToSize(pScreen->w, pScreen->h);
 
 	const ColorRGBA OldTextColor = TextRender()->GetTextColor();
 	const ColorRGBA OldTextOutline = TextRender()->GetTextOutlineColor();
@@ -1316,18 +1386,14 @@ void CSaguasMedia::RenderExpanded(const SMediaState &State, float Alpha, float S
 	const float PanelWidth = std::min(380.0f * Scale, pScreen->w - 16.0f);
 	const float PanelHeight = 68.0f * Scale;
 	const float PanelX = pScreen->x + (pScreen->w - PanelWidth) * 0.5f;
-	const float PanelY = pScreen->y + 52.0f + (1.0f - Alpha) * 3.0f;
-
-	Graphics()->TextureClear();
-	Graphics()->DrawRect(PanelX, PanelY, PanelWidth, PanelHeight, WithAlpha(MenuStyle::Border, Alpha), IGraphics::CORNER_ALL, 9.0f * Scale);
-	Graphics()->DrawRect(PanelX + 1.0f, PanelY + 1.0f, PanelWidth - 2.0f, PanelHeight - 2.0f, WithAlpha(MenuStyle::Panel, Alpha), IGraphics::CORNER_ALL, 8.0f * Scale);
-	Graphics()->DrawRect(PanelX + 1.0f, PanelY + 10.0f * Scale, 2.0f * Scale, PanelHeight - 20.0f * Scale, WithAlpha(MenuStyle::Accent, Alpha * 0.85f), IGraphics::CORNER_ALL, 1.0f * Scale);
+	const float PanelY = pScreen->y + 50.0f;
 
 	const float Padding = 9.0f * Scale;
 	const float CoverSize = PanelHeight - Padding * 2.0f;
 	const float CoverX = PanelX + Padding + 3.0f * Scale;
 	const float CoverY = PanelY + Padding;
 
+	Graphics()->TextureClear();
 	Graphics()->DrawRect(CoverX - 1.0f, CoverY - 1.0f, CoverSize + 2.0f, CoverSize + 2.0f, WithAlpha(MenuStyle::Border, Alpha * 0.8f), IGraphics::CORNER_ALL, 6.0f * Scale);
 	if(!m_CoverTexture.IsValid())
 	{

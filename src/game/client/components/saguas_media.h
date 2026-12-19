@@ -6,6 +6,7 @@
 #include <engine/graphics.h>
 
 #include <game/client/component.h>
+#include <game/client/ui_rect.h>
 
 #include <cstdint>
 #include <memory>
@@ -53,7 +54,9 @@ private:
 	void UpdateCursor();
 	void RestoreCursor();
 	void UploadCover(const SMediaState &State);
-	void RenderCompact(float Alpha, float Scale);
+	CUIRect IslandRect(float Scale) const;
+	void RenderIsland(const CUIRect &Island, float Scale);
+	void RenderCompact(const CUIRect &Island, float Alpha, float Scale);
 	void RenderExpanded(const SMediaState &State, float Alpha, float Scale, bool ChatActive);
 
 	std::unique_ptr<CProvider> m_pProvider;
@@ -61,10 +64,15 @@ private:
 	SMediaState m_State;
 	uint64_t m_UploadedCoverSerial = 0;
 
-	IGraphics::CTextureHandle m_LogoTexture;
+	IGraphics::CTextureHandle m_SymbolTexture;
 	IGraphics::CTextureHandle m_CoverTexture;
 
+	// Size of the island: 0 = only the symbol, 1 = full player. Moved by a spring.
 	float m_Transition = 0.0f;
+	float m_TransitionSpeed = 0.0f;
+	// Strength of the sound waves: 0 = hidden, 1 = music is playing.
+	float m_WaveLevel = 0.0f;
+	float m_WaveTime = 0.0f;
 	int64_t m_LastFrameNs = 0;
 
 	bool m_CursorTaken = false;
