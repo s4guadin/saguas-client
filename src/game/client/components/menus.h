@@ -606,6 +606,7 @@ protected:
 	void RenderSettingsSaguasScreen(CUIRect MainView);
 	void RenderSettingsSaguasAlerts(CUIRect MainView);
 	void RenderSettingsSaguasFocus(CUIRect MainView);
+	void RenderSettingsSaguasCredits(CUIRect MainView);
 
 	// found in menus_settings_mapstats.cpp
 	void RenderSettingsMapStats(CUIRect MainView);

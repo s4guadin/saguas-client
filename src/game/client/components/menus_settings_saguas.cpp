@@ -1,4 +1,4 @@
-/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts and focus mode. */
+/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode and credits. */
 
 #include "menus.h"
 #include "menus_style.h"
@@ -11,6 +11,7 @@
 
 #include <game/client/components/saguas_inputs.h>
 #include <game/client/components/saguas_kog.h>
+#include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/lineinput.h>
 #include <game/client/ui.h>
@@ -334,21 +335,21 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		return;
 	}
 
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 6)
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 7)
 		g_Config.m_SgSettingsTab = 0;
 
 	MainView.HSplitTop(26.0f, &Tabs, &MainView);
-	static CButtonContainer s_aTabButtons[7];
-	static const char *s_apTabNames[7] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts", "Focus"};
-	for(int i = 0; i < 7; i++)
+	static CButtonContainer s_aTabButtons[8];
+	static const char *s_apTabNames[8] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts", "Focus", "Credits"};
+	for(int i = 0; i < 8; i++)
 	{
 		CUIRect Tab;
-		Tabs.VSplitLeft(Tabs.w / (7 - i), &Tab, &Tabs);
+		Tabs.VSplitLeft(Tabs.w / (8 - i), &Tab, &Tabs);
 		Tab.Margin(1.0f, &Tab);
 		int Corner = IGraphics::CORNER_NONE;
 		if(i == 0)
 			Corner = IGraphics::CORNER_L;
-		if(i == 6)
+		if(i == 7)
 			Corner = IGraphics::CORNER_R;
 		if(DoButton_TabAccent(&s_aTabButtons[i], Localize(s_apTabNames[i]), g_Config.m_SgSettingsTab == i, &Tab, Corner))
 			g_Config.m_SgSettingsTab = i;
@@ -372,8 +373,10 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		RenderSettingsSaguasScreen(Content);
 	else if(g_Config.m_SgSettingsTab == 5)
 		RenderSettingsSaguasAlerts(Content);
-	else
+	else if(g_Config.m_SgSettingsTab == 6)
 		RenderSettingsSaguasFocus(Content);
+	else
+		RenderSettingsSaguasCredits(Content);
 }
 
 void CMenus::RenderSettingsSaguasScreen(CUIRect MainView)
@@ -1197,5 +1200,62 @@ void CMenus::RenderSettingsSaguasFocus(CUIRect MainView)
 	MainView.HSplitTop(16.0f, &Row, &MainView);
 	TextRender()->TextColor(MenuStyle::TextMuted);
 	Ui()->DoLabel(&Row, Localize("Focus auto-reply uses the AFK message configured in the Alerts tab."), 10.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+}
+
+void CMenus::RenderSettingsSaguasCredits(CUIRect MainView)
+{
+	CUIRect Card, Info, SkinArea, Row, Label, Value;
+
+	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("Credits"), Localize("Created by Saguadin."));
+
+	MainView.HSplitTop(136.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+
+	SkinArea = Card;
+	SkinArea.VSplitLeft(136.0f, &SkinArea, &Info);
+
+	const CSkin *pSkin = GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin);
+	CTeeRenderInfo SkinInfo;
+	SkinInfo.Apply(pSkin);
+	SkinInfo.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
+	SkinInfo.m_Size = 96.0f;
+
+	vec2 OffsetToMid;
+	CRenderTools::GetRenderTeeOffsetToRenderedTee(CAnimState::GetIdle(), &SkinInfo, OffsetToMid);
+	const vec2 TeeRenderPos = vec2(SkinArea.x + SkinArea.w / 2.0f, SkinArea.y + SkinArea.h / 2.0f + OffsetToMid.y);
+	RenderTools()->RenderTee(CAnimState::GetIdle(), &SkinInfo, EMOTE_NORMAL, vec2(0.0f, 1.0f), TeeRenderPos);
+
+	Info.Margin(18.0f, &Info);
+	Info.HSplitTop(14.0f, &Label, &Info);
+	TextRender()->TextColor(MenuStyle::TextMuted);
+	Ui()->DoLabel(&Label, Localize("Creator"), 10.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	Info.HSplitTop(24.0f, &Value, &Info);
+	TextRender()->TextColor(MenuStyle::Link);
+	Ui()->DoLabel(&Value, "Saguadin", 20.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	Info.HSplitTop(16.0f, &Row, &Info);
+	TextRender()->TextColor(MenuStyle::TextSecondary);
+	Ui()->DoLabel(&Row, "SAGUAS Client", 10.5f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	Info.HSplitTop(10.0f, nullptr, &Info);
+	Info.HSplitTop(14.0f, &Label, &Info);
+	TextRender()->TextColor(MenuStyle::TextMuted);
+	Ui()->DoLabel(&Label, Localize("Your current skin"), 10.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	Info.HSplitTop(18.0f, &Value, &Info);
+	TextRender()->TextColor(MenuStyle::Warning);
+	Ui()->DoLabel(&Value, pSkin->GetName(), 12.5f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(16.0f, &Row, &MainView);
+	TextRender()->TextColor(MenuStyle::TextMuted);
+	Ui()->DoLabel(&Row, Localize("Thanks for playing with SAGUAS Client."), 10.0f, TEXTALIGN_ML);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }

@@ -82,7 +82,7 @@ MACRO_CONFIG_INT(SgAfkNotifyOnReturn, sg_afk_notify_on_return, 0, 0, 1, CFGFLAG_
 MACRO_CONFIG_STR(SgDiscordAppId, sg_discord_app_id, 32, "1582065772426043594", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Discord application ID for rich presence (empty disables it)")
 MACRO_CONFIG_INT(SgScreenRatioMode, sg_screen_ratio_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch the game screen to a custom aspect ratio")
 MACRO_CONFIG_INT(SgScreenRatio, sg_screen_ratio, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Screen aspect ratio scale in percent (100 = native)")
-MACRO_CONFIG_INT(SgSettingsTab, sg_settings_tab, 0, 0, 6, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Selected Saguas settings tab (0 = input, 1 = badge, 2 = Twitch, 3 = KoG, 4 = screen, 5 = alerts, 6 = focus)")
+MACRO_CONFIG_INT(SgSettingsTab, sg_settings_tab, 0, 0, 7, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Selected Saguas settings tab (0 = input, 1 = badge, 2 = Twitch, 3 = KoG, 4 = screen, 5 = alerts, 6 = focus, 7 = credits)")
 MACRO_CONFIG_INT(SgMapStats, sg_mapstats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Record map statistics, personal records and show the completion screen")
 MACRO_CONFIG_INT(SgPresence, sg_presence, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Saguas users per server in the server browser and announce this client on the presence relay")
 MACRO_CONFIG_INT(SgFocusActive, sg_focus_active, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Focus Mode active")

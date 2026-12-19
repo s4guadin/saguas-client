@@ -3239,3 +3239,15 @@ Auto-reply if mentioned while chat is hidden
 Focus auto-reply uses the AFK message configured in the Alerts tab.
 == O auto-responder do foco usa a mensagem AFK configurada na aba Alertas.
 
+Created by Saguadin.
+== Criado por Saguadin.
+
+Creator
+== Criador
+
+Your current skin
+== Sua skin atual
+
+Thanks for playing with SAGUAS Client.
+== Obrigado por jogar com o SAGUAS Client.
+
