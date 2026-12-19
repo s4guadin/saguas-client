@@ -74,6 +74,7 @@ class CSound : public IEngineSound
 	SDL_AudioDeviceID m_Device = 0;
 	bool m_DevicePaused = false;
 	std::atomic<bool> m_DeviceChanged = false;
+	std::atomic<IVoiceAudio *> m_pVoiceAudio{nullptr};
 	CLock m_SoundLock;
 
 	CSample m_aSamples[NUM_SAMPLES] GUARDED_BY(m_SoundLock) = {{0}};
@@ -154,6 +155,7 @@ public:
 
 	int MixingRate() const override { return m_MixingRate; }
 	void Mix(short *pFinalOut, unsigned Frames) override REQUIRES(!m_SoundLock);
+	void SetVoiceAudio(IVoiceAudio *pVoiceAudio) override;
 
 	void PauseAudioDevice() override;
 	void UnpauseAudioDevice() override;

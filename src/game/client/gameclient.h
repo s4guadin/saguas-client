@@ -70,6 +70,7 @@
 #include "components/saguas_presence.h"
 #include "components/saguas_screen.h"
 #include "components/saguas_twitch.h"
+#include "components/saguas_voice.h"
 #include "components/scoreboard.h"
 #include "components/skins.h"
 #include "components/skins7.h"
@@ -200,6 +201,7 @@ public:
 	CSaguasPresence m_SaguasPresence;
 	CSaguasScreen m_SaguasScreen;
 	CSaguasTwitch m_SaguasTwitch;
+	CSaguasVoice m_SaguasVoice;
 	CFreezeBars m_FreezeBars;
 	CItems m_Items;
 	CMapImages m_MapImages;

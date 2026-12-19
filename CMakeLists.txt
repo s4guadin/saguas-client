@@ -2761,6 +2761,8 @@ if(CLIENT)
     components/saguas_screen.h
     components/saguas_twitch.cpp
     components/saguas_twitch.h
+    components/saguas_voice.cpp
+    components/saguas_voice.h
     components/scoreboard.cpp
     components/scoreboard.h
     components/skins.cpp

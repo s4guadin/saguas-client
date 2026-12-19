@@ -175,9 +175,17 @@ void CSound::Mix(short *pFinalOut, unsigned Frames)
 	for(unsigned i = 0; i < Frames * 2; i++)
 		pFinalOut[i] = std::clamp<int>(((m_pMixBuffer[i] * MasterVol) / 101) >> 8, std::numeric_limits<short>::min(), std::numeric_limits<short>::max());
 
+	if(IVoiceAudio *pVoiceAudio = m_pVoiceAudio.load(std::memory_order_acquire))
+		pVoiceAudio->MixVoice(pFinalOut, Frames, m_MixingRate);
+
 #if defined(CONF_ARCH_ENDIAN_BIG)
 	swap_endian(pFinalOut, sizeof(short), Frames * 2);
 #endif
+}
+
+void CSound::SetVoiceAudio(IVoiceAudio *pVoiceAudio)
+{
+	m_pVoiceAudio.store(pVoiceAudio, std::memory_order_release);
 }
 
 static void SdlCallback(void *pUser, Uint8 *pStream, int Len)
@@ -387,6 +395,7 @@ void CSound::UpdateVolume()
 void CSound::Shutdown()
 {
 	StopAll();
+	m_pVoiceAudio.store(nullptr, std::memory_order_release);
 
 	// Stop sound callback before freeing sample data
 	SDL_DelEventWatch(HandleAudioDeviceEvent, this);

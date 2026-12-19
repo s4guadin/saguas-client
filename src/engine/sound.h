@@ -8,6 +8,18 @@
 #include <engine/kernel.h>
 #include <engine/storage.h>
 
+class IVoiceAudio
+{
+public:
+	virtual ~IVoiceAudio() = default;
+	/**
+	 * Mixes voice chat samples into the final interleaved stereo output.
+	 * Called from the audio thread. pFinalOut already contains the mixed game
+	 * audio and may be modified in place.
+	 */
+	virtual void MixVoice(short *pFinalOut, unsigned Frames, int Rate) = 0;
+};
+
 class ISound : public IInterface
 {
 	MACRO_INTERFACE("sound")
@@ -96,6 +108,7 @@ public:
 
 	virtual int MixingRate() const = 0;
 	virtual void Mix(short *pFinalOut, unsigned Frames) = 0;
+	virtual void SetVoiceAudio(IVoiceAudio *pVoiceAudio) = 0;
 
 	// useful for thread synchronization
 	virtual void PauseAudioDevice() = 0;

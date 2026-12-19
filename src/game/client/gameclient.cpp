@@ -153,6 +153,7 @@ void CGameClient::OnConsoleInit()
 					      &m_SaguasPresence,
 					      &m_SaguasScreen,
 					      &m_SaguasTwitch,
+					      &m_SaguasVoice,
 					      &m_Particles.m_RenderExtra,
 					      &m_Particles.m_RenderGeneral,
 					      &m_FreezeBars,

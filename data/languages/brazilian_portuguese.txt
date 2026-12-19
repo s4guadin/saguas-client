@@ -3251,3 +3251,78 @@ Your current skin
 Thanks for playing with SAGUAS Client.
 == Obrigado por jogar com o SAGUAS Client.
 
+Voice
+== Voz
+
+Voice chat
+== Chat de voz
+
+Talk with other SAGUAS Client users.
+== Converse com outros usuários do SAGUAS Client.
+
+Enable voice chat
+== Ativar chat de voz
+
+Room
+== Sala
+
+room name
+== nome da sala
+
+Push-to-talk key
+== Tecla de push-to-talk
+
+Open microphone (voice activation)
+== Microfone aberto (ativação por voz)
+
+Mute microphone
+== Mutar microfone
+
+Voice threshold
+== Limiar de voz
+
+Microphone gain
+== Ganho do microfone
+
+Voice volume
+== Volume da voz
+
+Show in-game overlay
+== Mostrar overlay na tela
+
+Voice chat uses the game sound output (snd_enable).
+== O chat de voz usa a saída de som do jogo (snd_enable).
+
+Voice off
+== Voz desligada
+
+Connecting...
+== Conectando...
+
+Set a room
+== Defina uma sala
+
+room
+== sala
+
+In room
+== Na sala
+
+You
+== Você
+
+talking
+== falando
+
+nobody
+== ninguém
+
+Voice playback needs game sound (snd_enable 1).
+== A reprodução de voz precisa do som do jogo (snd_enable 1).
+
+nobody else in the room
+== mais ninguém na sala
+
+Enable voice chat and set a room.
+== Ative o chat de voz e defina uma sala.
+

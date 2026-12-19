@@ -1,4 +1,4 @@
-/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode and credits. */
+/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode, voice chat and credits. */
 
 #include "menus.h"
 #include "menus_style.h"
@@ -335,21 +335,21 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		return;
 	}
 
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 7)
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab > 8)
 		g_Config.m_SgSettingsTab = 0;
 
 	MainView.HSplitTop(26.0f, &Tabs, &MainView);
-	static CButtonContainer s_aTabButtons[8];
-	static const char *s_apTabNames[8] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts", "Focus", "Credits"};
-	for(int i = 0; i < 8; i++)
+	static CButtonContainer s_aTabButtons[9];
+	static const char *s_apTabNames[9] = {"Inputs", "Badge", "Twitch", "KoG", "Screen", "Alerts", "Focus", "Voice", "Credits"};
+	for(int i = 0; i < 9; i++)
 	{
 		CUIRect Tab;
-		Tabs.VSplitLeft(Tabs.w / (8 - i), &Tab, &Tabs);
+		Tabs.VSplitLeft(Tabs.w / (9 - i), &Tab, &Tabs);
 		Tab.Margin(1.0f, &Tab);
 		int Corner = IGraphics::CORNER_NONE;
 		if(i == 0)
 			Corner = IGraphics::CORNER_L;
-		if(i == 7)
+		if(i == 8)
 			Corner = IGraphics::CORNER_R;
 		if(DoButton_TabAccent(&s_aTabButtons[i], Localize(s_apTabNames[i]), g_Config.m_SgSettingsTab == i, &Tab, Corner))
 			g_Config.m_SgSettingsTab = i;
@@ -375,6 +375,8 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		RenderSettingsSaguasAlerts(Content);
 	else if(g_Config.m_SgSettingsTab == 6)
 		RenderSettingsSaguasFocus(Content);
+	else if(g_Config.m_SgSettingsTab == 7)
+		RenderSettingsSaguasVoice(Content);
 	else
 		RenderSettingsSaguasCredits(Content);
 }
@@ -1257,5 +1259,189 @@ void CMenus::RenderSettingsSaguasCredits(CUIRect MainView)
 	MainView.HSplitTop(16.0f, &Row, &MainView);
 	TextRender()->TextColor(MenuStyle::TextMuted);
 	Ui()->DoLabel(&Row, Localize("Thanks for playing with SAGUAS Client."), 10.0f, TEXTALIGN_ML);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+}
+
+void CMenus::RenderSettingsSaguasVoice(CUIRect MainView)
+{
+	CSaguasVoice &Voice = GameClient()->m_SaguasVoice;
+	CUIRect Card, Row, LeftCell, RightCell, Label, InputArea;
+
+	MenuStyle::SectionHeader(Ui(), TextRender(), &MainView, Localize("Voice chat"), Localize("Talk with other SAGUAS Client users."));
+
+	// Status card
+	MainView.HSplitTop(60.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+	Card.Margin(12.0f, &Card);
+
+	CUIRect StatusLine, DetailLine;
+	Card.HSplitTop(18.0f, &StatusLine, &Card);
+	Card.HSplitTop(2.0f, nullptr, &Card);
+	Card.HSplitTop(16.0f, &DetailLine, &Card);
+
+	const CSaguasVoice::EStatus Status = Voice.Status();
+	const char *pStatusText;
+	ColorRGBA StatusColor;
+	switch(Status)
+	{
+	case CSaguasVoice::EStatus::CONNECTED:
+		pStatusText = Localize("Connected");
+		StatusColor = MenuStyle::Success;
+		break;
+	case CSaguasVoice::EStatus::CONNECTING:
+		pStatusText = Localize("Connecting...");
+		StatusColor = MenuStyle::Warning;
+		break;
+	case CSaguasVoice::EStatus::NO_ROOM:
+		pStatusText = Localize("Set a room");
+		StatusColor = MenuStyle::Warning;
+		break;
+	case CSaguasVoice::EStatus::DISABLED:
+	default:
+		pStatusText = Localize("Voice off");
+		StatusColor = MenuStyle::TextMuted;
+		break;
+	}
+	{
+		char aStatus[160];
+		if(Status == CSaguasVoice::EStatus::CONNECTED && Voice.RoomName()[0] != '\0')
+			str_format(aStatus, sizeof(aStatus), "%s: %s - %s: %s", Localize("Status"), pStatusText, Localize("room"), Voice.RoomName());
+		else
+			str_format(aStatus, sizeof(aStatus), "%s: %s", Localize("Status"), pStatusText);
+		TextRender()->TextColor(StatusColor);
+		Ui()->DoLabel(&StatusLine, aStatus, 12.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
+	if(g_Config.m_SndEnable == 0)
+	{
+		TextRender()->TextColor(MenuStyle::Warning);
+		Ui()->DoLabel(&DetailLine, Localize("Voice playback needs game sound (snd_enable 1)."), 10.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+	else if(Status == CSaguasVoice::EStatus::DISABLED || Status == CSaguasVoice::EStatus::NO_ROOM)
+	{
+		TextRender()->TextColor(MenuStyle::TextMuted);
+		Ui()->DoLabel(&DetailLine, Localize("Enable voice chat and set a room."), 10.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+	else
+	{
+		std::vector<CSaguasVoice::SPeerView> vPeers;
+		Voice.GetPeers(vPeers);
+		char aNames[384];
+		aNames[0] = '\0';
+		int Count = 0;
+		const auto AppendName = [&](const char *pName, bool Speaking) {
+			if(Count > 0)
+				str_append(aNames, ", ", sizeof(aNames));
+			str_append(aNames, pName, sizeof(aNames));
+			if(Speaking)
+			{
+				str_append(aNames, " (", sizeof(aNames));
+				str_append(aNames, Localize("talking"), sizeof(aNames));
+				str_append(aNames, ")", sizeof(aNames));
+			}
+			Count++;
+		};
+		if(Status == CSaguasVoice::EStatus::CONNECTED || Status == CSaguasVoice::EStatus::CONNECTING)
+		{
+			AppendName(Localize("You"), Voice.IsTransmitting());
+			for(const auto &Peer : vPeers)
+				AppendName(Peer.m_aName, Peer.m_Speaking);
+		}
+		char aDetail[512];
+		if(Count > 0)
+			str_format(aDetail, sizeof(aDetail), "%s (%d): %s", Localize("In room"), Count, aNames);
+		else
+			str_format(aDetail, sizeof(aDetail), "%s: %s", Localize("In room"), Localize("nobody"));
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&DetailLine, aDetail, 10.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+
+	// Enable toggle
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(28.0f, &Row, &MainView);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceEnable, &Row, Localize("Enable voice chat"), &g_Config.m_SgVoiceEnable, true);
+
+	// Room field
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+	{
+		Label = Card;
+		Label.x += 13.0f;
+		Label.w = std::max(0.0f, Label.w - 13.0f - 212.0f - 12.0f);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&Label, Localize("Room"), 11.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		InputArea = Card;
+		InputArea.x += InputArea.w - 200.0f - 12.0f;
+		InputArea.w = 200.0f;
+		InputArea.y += 3.0f;
+		InputArea.h = std::max(0.0f, InputArea.h - 6.0f);
+
+		static CLineInput s_VoiceRoomInput;
+		s_VoiceRoomInput.SetBuffer(g_Config.m_SgVoiceRoom, sizeof(g_Config.m_SgVoiceRoom));
+		s_VoiceRoomInput.SetEmptyText(Localize("room name"));
+		Ui()->DoEditBox(&s_VoiceRoomInput, &InputArea, 12.0f, IGraphics::CORNER_ALL);
+	}
+
+	// Push-to-talk key
+	MainView.HSplitTop(5.0f, nullptr, &MainView);
+	MainView.HSplitTop(30.0f, &Card, &MainView);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, 6.0f);
+	{
+		Label = Card;
+		Label.x += 13.0f;
+		Label.w = std::max(0.0f, Label.w - 13.0f - 178.0f - 12.0f);
+		TextRender()->TextColor(MenuStyle::TextSecondary);
+		Ui()->DoLabel(&Label, Localize("Push-to-talk key"), 11.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+		CUIRect KeyArea = Card;
+		KeyArea.x += KeyArea.w - 166.0f - 12.0f;
+		KeyArea.w = 166.0f;
+		KeyArea.y += 2.0f;
+		KeyArea.h -= 4.0f;
+
+		static CButtonContainer s_VoiceKeyButton;
+		static CButtonContainer s_VoiceKeyClearButton;
+		const CBindSlot CurrentBind(g_Config.m_SgVoiceKey, g_Config.m_SgVoiceKeyModifier);
+		const CKeyBinder::CKeyReaderResult KeyResult = GameClient()->m_KeyBinder.DoKeyReader(&s_VoiceKeyButton, &s_VoiceKeyClearButton, &KeyArea, CurrentBind, false);
+		if(!KeyResult.m_Aborted && (KeyResult.m_Bind.m_Key != g_Config.m_SgVoiceKey || KeyResult.m_Bind.m_ModifierMask != g_Config.m_SgVoiceKeyModifier))
+		{
+			g_Config.m_SgVoiceKey = KeyResult.m_Bind.m_Key;
+			g_Config.m_SgVoiceKeyModifier = KeyResult.m_Bind.m_ModifierMask;
+		}
+	}
+
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(28.0f, &Row, &MainView);
+	Row.VSplitMid(&LeftCell, &RightCell, 10.0f);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMode, &LeftCell, Localize("Open microphone (voice activation)"), &g_Config.m_SgVoiceMode, true);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMute, &RightCell, Localize("Mute microphone"), &g_Config.m_SgVoiceMute, true);
+
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	Row.VSplitMid(&LeftCell, &RightCell, 10.0f);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceThreshold, &LeftCell, Localize("Voice threshold"), &g_Config.m_SgVoiceThreshold, 0, 100, g_Config.m_SgVoiceMode != 0);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceGain, &RightCell, Localize("Microphone gain"), &g_Config.m_SgVoiceGain, 25, 200, true);
+
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(36.0f, &Row, &MainView);
+	Row.VSplitMid(&LeftCell, &RightCell, 10.0f);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceVolume, &LeftCell, Localize("Voice volume"), &g_Config.m_SgVoiceVolume, 0, 100, true);
+	CUIRect OverlayCell = RightCell;
+	OverlayCell.y += (OverlayCell.h - 28.0f) * 0.5f;
+	OverlayCell.h = 28.0f;
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceOverlay, &OverlayCell, Localize("Show in-game overlay"), &g_Config.m_SgVoiceOverlay, true);
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(16.0f, &Row, &MainView);
+	TextRender()->TextColor(MenuStyle::TextMuted);
+	Ui()->DoLabel(&Row, Localize("Voice chat uses the game sound output (snd_enable)."), 10.0f, TEXTALIGN_ML);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
