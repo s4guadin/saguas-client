@@ -56,6 +56,8 @@ public:
 	EStatus Status() const { return (EStatus)m_Status.load(std::memory_order_relaxed); }
 	bool CaptureReady() const { return m_CaptureReady.load(std::memory_order_relaxed); }
 	bool IsTransmitting() const { return m_Transmitting.load(std::memory_order_relaxed); }
+	// Microphone loudness of the last frame, in the units of sg_voice_threshold (RMS percent).
+	float InputLevel() const { return m_InputLevel.load(std::memory_order_relaxed) / 10.0f; }
 	const char *RoomName() const { return m_aRoom; }
 	void GetPeers(std::vector<SPeerView> &Out) const;
 
@@ -96,7 +98,8 @@ private:
 	void PushCapture(const int16_t *pSamples, size_t NumSamples);
 
 	void WorkerMain();
-	void RunConnection(const std::string &Host, const std::string &Port, const std::string &Room, const std::string &OwnName, bool CustomBroker);
+	// Returns true if the broker accepted the connection.
+	bool RunConnection(const std::string &Host, const std::string &Port, const std::string &Room, const std::string &OwnName, bool CustomBroker);
 	SWanted GetWanted() const;
 	bool WantedStillCurrent(const std::string &Room, const std::string &Host, const std::string &Port, bool CustomBroker) const;
 
@@ -125,6 +128,7 @@ private:
 	std::atomic<int> m_Status{(int)EStatus::DISABLED};
 	std::atomic<bool> m_CaptureReady{false};
 	std::atomic<bool> m_Transmitting{false};
+	std::atomic<int> m_InputLevel{0};
 	std::atomic<bool> m_TransmitAllowed{false};
 	std::atomic<bool> m_OpenMic{false};
 	std::atomic<bool> m_MicMuted{false};

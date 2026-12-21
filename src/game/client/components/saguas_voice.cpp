@@ -1121,10 +1121,14 @@ void CSaguasVoice::WorkerMain()
 		}
 
 		m_Status.store((int)EStatus::CONNECTING, std::memory_order_relaxed);
-		RunConnection(Host, Port, Wanted.m_Room, Wanted.m_Name, CustomBroker);
+		const bool Connected = RunConnection(Host, Port, Wanted.m_Room, Wanted.m_Name, CustomBroker);
+		m_InputLevel.store(0, std::memory_order_relaxed);
 
+		// Everyone must meet on the same broker: go back to the first one after a
+		// working connection (room change, drop) and try the next one only when
+		// this one could not be reached.
 		if(!CustomBroker)
-			m_BrokerIndex = (m_BrokerIndex + 1) % NUM_PUBLIC_BROKERS;
+			m_BrokerIndex = Connected ? 0 : (m_BrokerIndex + 1) % NUM_PUBLIC_BROKERS;
 
 		for(int i = 0; i < 20 && !m_Stop.load(std::memory_order_relaxed) && m_Enabled.load(std::memory_order_relaxed); i++)
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -1132,11 +1136,11 @@ void CSaguasVoice::WorkerMain()
 	m_Status.store((int)EStatus::DISABLED, std::memory_order_relaxed);
 }
 
-void CSaguasVoice::RunConnection(const std::string &Host, const std::string &Port, const std::string &Room, const std::string &OwnName, bool CustomBroker)
+bool CSaguasVoice::RunConnection(const std::string &Host, const std::string &Port, const std::string &Room, const std::string &OwnName, bool CustomBroker)
 {
 	const VoiceSocket Socket = ConnectTcpSocket(Host.c_str(), Port.c_str());
 	if(Socket == INVALID_VOICE_SOCKET)
-		return;
+		return false;
 
 	const int64_t Freq = time_freq();
 	std::string OutBuf;
@@ -1167,7 +1171,7 @@ void CSaguasVoice::RunConnection(const std::string &Host, const std::string &Por
 		if(pEncoder != nullptr)
 			opus_encoder_destroy(pEncoder);
 		CloseVoiceSocket(Socket);
-		return;
+		return false;
 	}
 	opus_encoder_ctl(pEncoder, OPUS_SET_BITRATE(OPUS_BITRATE));
 	opus_encoder_ctl(pEncoder, OPUS_SET_COMPLEXITY(5));
@@ -1196,11 +1200,6 @@ void CSaguasVoice::RunConnection(const std::string &Host, const std::string &Por
 	int TxHangover = 0;
 
 	const auto EmitFrame = [&](const int16_t *pPcm) {
-		if(m_MicMuted.load(std::memory_order_relaxed) || !m_TransmitAllowed.load(std::memory_order_relaxed))
-		{
-			TxHangover = 0;
-			return;
-		}
 		const float Gain = (float)m_Gain.load(std::memory_order_relaxed) / 100.0f;
 		short aFrame[VOICE_FRAME_SAMPLES];
 		int64_t Sum = 0;
@@ -1210,6 +1209,13 @@ void CSaguasVoice::RunConnection(const std::string &Host, const std::string &Por
 			Value = std::clamp(Value, -32768, 32767);
 			aFrame[i] = (short)Value;
 			Sum += (int64_t)Value * Value;
+		}
+		// Measured before the mute and key checks, for the level meter in the settings.
+		m_InputLevel.store((int)(sqrtf((float)Sum / (float)VOICE_FRAME_SAMPLES) / 32768.0f * 1000.0f), std::memory_order_relaxed);
+		if(m_MicMuted.load(std::memory_order_relaxed) || !m_TransmitAllowed.load(std::memory_order_relaxed))
+		{
+			TxHangover = 0;
+			return;
 		}
 
 		bool Transmit = false;
@@ -1525,4 +1531,5 @@ void CSaguasVoice::RunConnection(const std::string &Host, const std::string &Por
 		log_info("saguas/voice", "voice connection closed");
 	if(m_Enabled.load(std::memory_order_relaxed) && !m_Stop.load(std::memory_order_relaxed))
 		m_Status.store((int)EStatus::CONNECTING, std::memory_order_relaxed);
+	return ConnAcked;
 }

@@ -3617,3 +3617,24 @@ If Google blocks your connection, the SAGUAS server translates instead.
 Translation failed, the message was sent as you wrote it
 == A tradução falhou, a mensagem foi enviada como você escreveu
 
+Microphone muted
+== Microfone mutado
+
+No push-to-talk key: nobody hears you
+== Sem tecla de push-to-talk: ninguém te escuta
+
+Join a room to test the microphone
+== Entre numa sala para testar o microfone
+
+Others are hearing you
+== Os outros estão te ouvindo
+
+Below the threshold: lower it until the bar turns green
+== Abaixo do limiar: diminua até a barra ficar verde
+
+Hold the key and speak
+== Segure a tecla e fale
+
+Speak to test
+== Fale para testar
+

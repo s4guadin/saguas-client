@@ -1340,7 +1340,7 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 	const CUIRect RoomInput = SaguasFieldRow(Ui(), TextRender(), SaguasRow(&Card), Localize("Room"), 180.0f);
 	Ui()->DoEditBox(&s_VoiceRoomInput, &RoomInput, 12.0f, IGraphics::CORNER_ALL);
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT + SLIDER_HEIGHT, Localize("Microphone"));
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT + SLIDER_HEIGHT, Localize("Microphone"));
 	static CButtonContainer s_VoiceKeyButton;
 	static CButtonContainer s_VoiceKeyClearButton;
 	SaguasKeyRow(Ui(), TextRender(), GameClient()->m_KeyBinder, &s_VoiceKeyButton, &s_VoiceKeyClearButton, SaguasRow(&Card), Localize("Push-to-talk key"), &g_Config.m_SgVoiceKey, &g_Config.m_SgVoiceKeyModifier);
@@ -1350,6 +1350,66 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceThreshold, LeftCell, Localize("Voice threshold"), &g_Config.m_SgVoiceThreshold, 0, 100, "%", g_Config.m_SgVoiceMode != 0);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceGain, RightCell, Localize("Microphone gain"), &g_Config.m_SgVoiceGain, 25, 200, "%");
+
+	// Level meter: shows whether you are loud enough to be heard.
+	{
+		CUIRect Meter = SaguasRow(&Card), Label, Bar;
+		Meter.VSplitLeft(std::min(220.0f, Meter.w * 0.4f), &Label, &Bar);
+		Bar.HMargin(6.0f, &Bar);
+		const CSaguasVoice &Mic = GameClient()->m_SaguasVoice;
+		const bool Live = Mic.Status() == CSaguasVoice::EStatus::CONNECTED;
+		const bool PushToTalk = g_Config.m_SgVoiceMode == 0;
+		const bool NoKey = PushToTalk && g_Config.m_SgVoiceKey == KEY_UNKNOWN;
+		// The meter shows 0..30%: louder speech fills it, and most voices sit in the first third.
+		constexpr float METER_MAX = 30.0f;
+		const float Level = std::clamp(Mic.InputLevel() / METER_MAX, 0.0f, 1.0f);
+		const float Threshold = std::clamp(g_Config.m_SgVoiceThreshold / METER_MAX, 0.0f, 1.0f);
+		const bool Heard = Mic.IsTransmitting();
+
+		const char *pText;
+		ColorRGBA TextColor = MenuStyle::TextSecondary;
+		if(g_Config.m_SgVoiceMute)
+		{
+			pText = Localize("Microphone muted");
+			TextColor = MenuStyle::Warning;
+		}
+		else if(NoKey)
+		{
+			pText = Localize("No push-to-talk key: nobody hears you");
+			TextColor = MenuStyle::Danger;
+		}
+		else if(!Live)
+			pText = Localize("Join a room to test the microphone");
+		else if(Heard)
+		{
+			pText = Localize("Others are hearing you");
+			TextColor = MenuStyle::Success;
+		}
+		else if(!PushToTalk && g_Config.m_SgVoiceThreshold > 0 && Mic.InputLevel() > 0.5f && Mic.InputLevel() < g_Config.m_SgVoiceThreshold)
+		{
+			pText = Localize("Below the threshold: lower it until the bar turns green");
+			TextColor = MenuStyle::Warning;
+		}
+		else
+			pText = PushToTalk ? Localize("Hold the key and speak") : Localize("Speak to test");
+		SaguasLabel(Ui(), TextRender(), Label, pText, 10.0f, TEXTALIGN_ML, TextColor);
+
+		Bar.Draw(MenuStyle::Surface, IGraphics::CORNER_ALL, Bar.h / 2.0f);
+		if(Live && Level > 0.0f)
+		{
+			CUIRect Fill = Bar;
+			Fill.w = std::max(Bar.h, Bar.w * Level);
+			Fill.Draw(Heard ? MenuStyle::Success : MenuStyle::TextMuted, IGraphics::CORNER_ALL, Bar.h / 2.0f);
+		}
+		if(!PushToTalk)
+		{
+			CUIRect Mark = Bar;
+			Mark.x += Bar.w * Threshold - 1.0f;
+			Mark.w = 2.0f;
+			Mark.HMargin(-3.0f, &Mark);
+			Mark.Draw(MenuStyle::Warning, IGraphics::CORNER_NONE, 0.0f);
+		}
+	}
 
 	Card = SaguasCard(Ui(), TextRender(), &MainView, SLIDER_HEIGHT, Localize("Playback"), Localize("Voice chat uses the game sound output (snd_enable)."));
 	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
