@@ -43,6 +43,7 @@ void CChat::CLine::Reset(CChat &This)
 	m_Initialized = false;
 	m_Time = 0;
 	m_aText[0] = '\0';
+	m_aTranslation[0] = '\0';
 	m_aName[0] = '\0';
 	m_Friend = false;
 	m_TimesRepeated = 0;
@@ -284,7 +285,8 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 			m_ServerCommandsNeedSorting = false;
 		}
 
-		SendChatQueued(m_Input.GetString());
+		if(!GameClient()->m_SaguasTranslate.QueueOutgoing(m_Mode == MODE_TEAM ? 1 : 0, m_Input.GetString()))
+			SendChatQueued(m_Input.GetString());
 		m_pHistoryEntry = nullptr;
 		m_EditingNewLine = true;
 		DisableMode();
@@ -580,7 +582,9 @@ void CChat::OnMessage(int MsgType, void *pRawMsg)
 			AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 		*/
 
-		AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
+		const int LineId = AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
+		if(LineId >= 0 && m_aLines[LineId].m_aText[0] != '\0' && m_aLines[LineId].m_TimesRepeated == 0)
+			GameClient()->m_SaguasTranslate.QueueLine(LineId, pMsg->m_ClientId, m_aLines[LineId].m_aText);
 
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK &&
 			pMsg->m_ClientId == SERVER_MSG)
@@ -990,6 +994,52 @@ int CChat::AddTwitchLine(const char *pLine)
 	return AddLine(CLIENT_MSG, 0, pLine, ColorRGBA(0.55f, 0.72f, 1.0f, 1.0f), "");
 }
 
+namespace
+{
+	// A cursor for the translation line below a message.
+	CTextCursor TranslationCursorBelow(const CTextCursor &Message, float FontSize)
+	{
+		CTextCursor Cursor;
+		Cursor.SetPosition(vec2(Message.m_StartX, Message.m_StartY + Message.Height()));
+		Cursor.m_FontSize = FontSize * 0.85f;
+		Cursor.m_LineWidth = Message.m_LineWidth;
+		Cursor.m_Flags = Message.m_Flags;
+		return Cursor;
+	}
+} // namespace
+
+void CChat::SetLineTranslation(int LineId, const char *pOriginal, const char *pTranslation)
+{
+	if(LineId < 0 || LineId >= MAX_LINES)
+		return;
+	CLine &Line = m_aLines[LineId];
+	// The slot may hold a newer message by now.
+	if(!Line.m_Initialized || str_comp(Line.m_aText, pOriginal) != 0 || str_comp(Line.m_aTranslation, pTranslation) == 0)
+		return;
+	str_copy(Line.m_aTranslation, pTranslation);
+	TextRender()->DeleteTextContainer(Line.m_TextContainerIndex);
+	Graphics()->DeleteQuadContainer(Line.m_QuadContainerIndex);
+	Line.m_aYOffset[0] = -1.0f;
+	Line.m_aYOffset[1] = -1.0f;
+}
+
+void CChat::SendTranslatedChatQueued(int Team, const char *pLine)
+{
+	if(pLine == nullptr || pLine[0] == '\0')
+		return;
+	// Same pacing as SendChatQueued, with the team of the moment the message was written.
+	if(m_LastChatSend + time_freq() < time())
+		SendChat(Team, pLine);
+	else if(m_PendingChatCounter < 3)
+		++m_PendingChatCounter;
+	else
+		return;
+	const int Length = str_length(pLine);
+	CHistoryEntry *pEntry = m_History.Allocate(sizeof(CHistoryEntry) + Length);
+	pEntry->m_Team = Team;
+	str_copy(pEntry->m_aText, pLine, Length + 1);
+}
+
 void CChat::OnPrepareLines(float y)
 {
 	float x = 5.0f;
@@ -1103,7 +1153,14 @@ void CChat::OnPrepareLines(float y)
 
 			TextRender()->TextEx(&AppendCursor, pText);
 
-			Line.m_aYOffset[OffsetType] = AppendCursor.Height() + RealMsgPaddingY;
+			float Height = AppendCursor.Height();
+			if(Line.m_aTranslation[0] != '\0')
+			{
+				CTextCursor TranslationCursor = TranslationCursorBelow(AppendCursor, FontSize);
+				TextRender()->TextEx(&TranslationCursor, Line.m_aTranslation);
+				Height += TranslationCursor.Height();
+			}
+			Line.m_aYOffset[OffsetType] = Height + RealMsgPaddingY;
 		}
 
 		y -= Line.m_aYOffset[OffsetType];
@@ -1198,16 +1255,26 @@ void CChat::OnPrepareLines(float y)
 
 		TextRender()->CreateOrAppendTextContainer(Line.m_TextContainerIndex, &AppendCursor, pText);
 
+		// Saguas translation: smaller and dimmer, starting where the message starts.
+		float TranslationWidth = 0.0f;
+		if(Line.m_aTranslation[0] != '\0')
+		{
+			CTextCursor TranslationCursor = TranslationCursorBelow(AppendCursor, FontSize);
+			TextRender()->TextColor(Color.WithMultipliedAlpha(0.7f));
+			TextRender()->CreateOrAppendTextContainer(Line.m_TextContainerIndex, &TranslationCursor, Line.m_aTranslation);
+			TranslationWidth = TranslationCursor.m_LongestLineWidth;
+		}
+
 		if(!g_Config.m_ClChatOld && (Line.m_aText[0] != '\0' || Line.m_aName[0] != '\0'))
 		{
 			float FullWidth = RealMsgPaddingX * 1.5f;
 			if(!IsScoreBoardOpen && !g_Config.m_ClChatOld)
 			{
-				FullWidth += LineCursor.m_LongestLineWidth + AppendCursor.m_LongestLineWidth;
+				FullWidth += LineCursor.m_LongestLineWidth + std::max(AppendCursor.m_LongestLineWidth, TranslationWidth);
 			}
 			else
 			{
-				FullWidth += std::max(LineCursor.m_LongestLineWidth, AppendCursor.m_LongestLineWidth);
+				FullWidth += std::max({LineCursor.m_LongestLineWidth, AppendCursor.m_LongestLineWidth, TranslationWidth});
 			}
 			Graphics()->SetColor(1, 1, 1, 1);
 			Line.m_QuadContainerIndex = Graphics()->CreateRectQuadContainer(Begin, y, FullWidth, Line.m_aYOffset[OffsetType], MessageRounding(), IGraphics::CORNER_ALL);

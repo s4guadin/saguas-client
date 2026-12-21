@@ -165,6 +165,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Emoticon,
 					      &m_InfoMessages,
 					      &m_Chat,
+					      &m_SaguasTranslate,
 					      &m_Broadcast,
 					      &m_ImportantAlert,
 					      &m_DebugHud,

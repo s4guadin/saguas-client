@@ -13,6 +13,7 @@
 #include <game/client/components/saguas_account.h>
 #include <game/client/components/saguas_inputs.h>
 #include <game/client/components/saguas_kog.h>
+#include <game/client/components/saguas_translate.h>
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/lineinput.h>
@@ -90,6 +91,7 @@ namespace
 	constexpr const char *ICON_MICROPHONE = "\uF130";
 	constexpr const char *ICON_TROPHY = "\uF091";
 	constexpr const char *ICON_MEDAL = "\uF5A2";
+	constexpr const char *ICON_LANGUAGE = "\uF1AB";
 
 	// Shared layout of all Saguas settings pages.
 	constexpr float CARD_PADDING = 8.0f;
@@ -354,6 +356,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		TAB_VOICE,
 		TAB_CREDITS,
 		TAB_ACHIEVEMENTS,
+		TAB_TRANSLATE,
 		NUM_TABS,
 	};
 
@@ -423,6 +426,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		{ICON_MICROPHONE, Localize("Voice"), Localize("Voice chat"), Localize("Talk with other SAGUAS Client users."), &CMenus::RenderSettingsSaguasVoice},
 		{FontIcon::HEART, Localize("Credits"), Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
 		{ICON_MEDAL, Localize("Achievements"), Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
+		{ICON_LANGUAGE, Localize("Translation"), Localize("Chat translation"), Localize("Read and write the chat in other languages."), &CMenus::RenderSettingsSaguasTranslate},
 	};
 
 	// Sidebar
@@ -460,7 +464,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 	} aGroups[] = {
 		{Localize("Game"), {TAB_INPUTS, TAB_FOCUS, TAB_ALERTS}},
 		{Localize("Appearance"), {TAB_BADGE, TAB_SCREEN}},
-		{Localize("Community"), {TAB_VOICE, TAB_TWITCH, TAB_KOG, TAB_ACHIEVEMENTS}},
+		{Localize("Community"), {TAB_VOICE, TAB_TRANSLATE, TAB_TWITCH, TAB_KOG, TAB_ACHIEVEMENTS}},
 	};
 	for(const auto &Group : aGroups)
 	{
@@ -516,6 +520,45 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 	UsedRect.h = Content.y - UsedRect.y - CARD_SPACING;
 	s_PageScroll.AddRect(UsedRect);
 	s_PageScroll.End();
+}
+
+void CMenus::RenderSettingsSaguasTranslate(CUIRect &MainView)
+{
+	static std::vector<const char *> s_vpLanguages;
+	if(s_vpLanguages.empty())
+		for(int i = 0; i < CSaguasTranslate::NumLanguages(); i++)
+			s_vpLanguages.push_back(CSaguasTranslate::Languages()[i].m_pName);
+
+	const bool Enabled = g_Config.m_SgTranslate != 0;
+	const auto LanguageRow = [&](CUIRect Row, const char *pLabel, char *pCode, size_t CodeSize, CUi::SDropDownState &State) {
+		CUIRect Field = SaguasFieldRow(Ui(), TextRender(), Row, pLabel, std::min(180.0f, Row.w * 0.5f));
+		const int Current = std::max(0, CSaguasTranslate::FindLanguage(pCode));
+		const int Selected = Ui()->DoDropDown(&Field, Current, s_vpLanguages.data(), (int)s_vpLanguages.size(), State);
+		if(Selected != Current)
+			str_copy(pCode, CSaguasTranslate::Languages()[Selected].m_pCode, CodeSize);
+	};
+
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Activation"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslate, SaguasRow(&Card, 30.0f), Localize("Translate the chat"), &g_Config.m_SgTranslate, true, Localize("Commands starting with / are never translated."));
+
+	static CUi::SDropDownState s_InState, s_OutState;
+	static CScrollRegion s_InScroll, s_OutScroll;
+	s_InState.m_SelectionPopupContext.m_pScrollRegion = &s_InScroll;
+	s_OutState.m_SelectionPopupContext.m_pScrollRegion = &s_OutScroll;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Received messages"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateIn, SaguasRow(&Card, 30.0f), Localize("Show a translation below messages"), &g_Config.m_SgTranslateIn, Enabled, Localize("The original message stays. Messages already in your language are not changed."));
+	LanguageRow(SaguasRow(&Card), Localize("Translate to"), g_Config.m_SgTranslateInTarget, sizeof(g_Config.m_SgTranslateInTarget), s_InState);
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Your messages"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateOut, SaguasRow(&Card, 30.0f), Localize("Translate before sending"), &g_Config.m_SgTranslateOut, Enabled, Localize("Others see the translation. You see what you wrote below it."));
+	LanguageRow(SaguasRow(&Card), Localize("Send in"), g_Config.m_SgTranslateOutTarget, sizeof(g_Config.m_SgTranslateOutTarget), s_OutState);
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Service"));
+	const bool Fallback = GameClient()->m_SaguasTranslate.UsingFallback();
+	CUIRect Status = SaguasRow(&Card, 30.0f), Title, Detail;
+	Status.HSplitTop(16.0f, &Title, &Detail);
+	SaguasLabel(Ui(), TextRender(), Title, Fallback ? Localize("SAGUAS server") : "Google", 11.5f, TEXTALIGN_ML, Fallback ? MenuStyle::Warning : MenuStyle::Success);
+	SaguasLabel(Ui(), TextRender(), Detail, Fallback ? Localize("Google blocked your connection for a few minutes. Translation goes through the SAGUAS server.") : Localize("If Google blocks your connection, the SAGUAS server translates instead."), 9.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
 }
 
 void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)

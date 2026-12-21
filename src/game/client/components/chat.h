@@ -48,6 +48,8 @@ class CChat : public CComponent
 		int m_NameColor;
 		char m_aName[64];
 		char m_aText[MAX_CHAT_LENGTH];
+		// Saguas translation shown below the message, empty if none.
+		char m_aTranslation[1024];
 		bool m_Friend;
 		bool m_Highlighted;
 		std::optional<ColorRGBA> m_CustomColor;
@@ -175,6 +177,7 @@ public:
 	bool IsActive() const { return m_Mode != MODE_NONE; }
 	int AddLine(int ClientId, int Team, const char *pLine, const std::optional<ColorRGBA> &CustomColor = std::nullopt, const char *pCustomName = nullptr);
 	int AddTwitchLine(const char *pLine);
+	void SetLineTranslation(int LineId, const char *pOriginal, const char *pTranslation);
 	void EnableMode(int Team);
 	void DisableMode();
 	void RegisterCommand(const char *pName, const char *pParams, const char *pHelpText);
@@ -220,5 +223,6 @@ public:
 	//
 	// It uses team or public chat depending on m_Mode.
 	void SendChatQueued(const char *pLine);
+	void SendTranslatedChatQueued(int Team, const char *pLine);
 };
 #endif

@@ -3569,3 +3569,51 @@ Names below the eye. A ? marks players who may be watching.
 +%d in the room
 == +%d na sala
 
+Translation
+== Tradução
+
+Read and write the chat in other languages.
+== Leia e escreva o chat em outros idiomas.
+
+Translate the chat
+== Traduzir o chat
+
+Commands starting with / are never translated.
+== Comandos que começam com / nunca são traduzidos.
+
+Received messages
+== Mensagens recebidas
+
+Show a translation below messages
+== Mostrar a tradução embaixo das mensagens
+
+The original message stays. Messages already in your language are not changed.
+== A mensagem original continua. As que já estão no seu idioma não mudam.
+
+Translate to
+== Traduzir para
+
+Your messages
+== Suas mensagens
+
+Translate before sending
+== Traduzir antes de enviar
+
+Others see the translation. You see what you wrote below it.
+== Os outros veem a tradução. Você vê o que escreveu embaixo dela.
+
+Send in
+== Enviar em
+
+SAGUAS server
+== Servidor SAGUAS
+
+Google blocked your connection for a few minutes. Translation goes through the SAGUAS server.
+== O Google bloqueou sua conexão por alguns minutos. A tradução está passando pelo servidor SAGUAS.
+
+If Google blocks your connection, the SAGUAS server translates instead.
+== Se o Google bloquear sua conexão, o servidor SAGUAS traduz no lugar.
+
+Translation failed, the message was sent as you wrote it
+== A tradução falhou, a mensagem foi enviada como você escreveu
+

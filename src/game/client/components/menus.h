@@ -609,6 +609,7 @@ protected:
 	void RenderSettingsSaguasVoice(CUIRect &MainView);
 	void RenderSettingsSaguasCredits(CUIRect &MainView);
 	void RenderSettingsSaguasAchievements(CUIRect &MainView);
+	void RenderSettingsSaguasTranslate(CUIRect &MainView);
 	bool ShowSaguasLogin();
 	void RenderSaguasLogin(CUIRect Screen);
 	bool m_SaguasLoginSkipped = false;

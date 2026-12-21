@@ -61,6 +61,7 @@
 #include "components/players.h"
 #include "components/race_demo.h"
 #include "components/saguas_account.h"
+#include "components/saguas_translate.h"
 #include "components/saguas_alerts.h"
 #include "components/saguas_badge.h"
 #include "components/saguas_focus.h"
@@ -194,6 +195,7 @@ public:
 	CPlayers m_Players;
 	CNamePlates m_NamePlates;
 	CSaguasAccount m_SaguasAccount;
+	CSaguasTranslate m_SaguasTranslate;
 	CSaguasAlerts m_SaguasAlerts;
 	CSaguasBadge m_SaguasBadge;
 	CSaguasFocus m_SaguasFocus;
