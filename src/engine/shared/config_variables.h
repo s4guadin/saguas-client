@@ -63,6 +63,8 @@ MACRO_CONFIG_INT(ClSaguasBadgeNameplateOffsetX, cl_saguas_badge_nameplate_offset
 MACRO_CONFIG_INT(ClSaguasBadgeNameplateOffsetY, cl_saguas_badge_nameplate_offset_y, 0, -400, 400, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Vertical offset of the client badge in name plates")
 MACRO_CONFIG_INT(SgBadgeSettingsVersion, sg_badge_settings_version, 0, 0, 1000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Internal version of the SAGUAS badge settings")
 MACRO_CONFIG_INT(SgMediaPlayer, sg_media_player, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the Saguas media player overlay")
+MACRO_CONFIG_INT(SgMusicVolume, sg_music_volume, 50, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Volume of the music shared by other Saguas users")
+MACRO_CONFIG_STR(SgMusicBroker, sg_music_broker, 64, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Custom MQTT broker for shared music as host:port (empty = public brokers)")
 MACRO_CONFIG_INT(SgMediaPlayerScale, sg_media_player_scale, 100, 50, 150, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Saguas media player scale in percent")
 MACRO_CONFIG_STR(SgTwitchChannel, sg_twitch_channel, 64, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Twitch channel name or URL shown in the Saguas settings tab")
 MACRO_CONFIG_INT(SgTwitchSound, sg_twitch_sound, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Play a sound for new Twitch chat messages")

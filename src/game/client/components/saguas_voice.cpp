@@ -93,9 +93,10 @@ namespace
 	};
 
 	constexpr SBroker PUBLIC_BROKERS[] = {
-		{"broker.emqx.io", "1883"},
-		{"test.mosquitto.org", "1883"},
 		{"broker.hivemq.com", "1883"},
+		{"test.mosquitto.org", "1883"},
+		// Last: it drops everything above about 10 messages per second, voice sends 50.
+		{"broker.emqx.io", "1883"},
 	};
 	constexpr int NUM_PUBLIC_BROKERS = (int)std::size(PUBLIC_BROKERS);
 
@@ -1033,6 +1034,8 @@ void CSaguasVoice::MixVoice(short *pFinalOut, unsigned Frames, int Rate)
 {
 	if(pFinalOut == nullptr || Frames == 0 || Rate <= 0)
 		return;
+	// The sound engine has a single hook for extra audio.
+	GameClient()->m_SaguasMusic.MixMusic(pFinalOut, Frames, Rate);
 	const int Volume = m_OutputVolume.load(std::memory_order_relaxed);
 	if(Volume <= 0)
 		return;

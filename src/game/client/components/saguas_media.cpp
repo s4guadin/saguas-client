@@ -18,6 +18,7 @@
 #include <game/client/components/scoreboard.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/localization.h>
 
 #include <SDL.h>
 
@@ -305,6 +306,7 @@ private:
 	char m_aTitle[192] = "";
 	char m_aArtist[192] = "";
 	char m_aAlbum[192] = "";
+	char m_aAppId[256] = "";
 	char m_aTrackKey[600] = "";
 	bool m_HaveCover = false;
 	int m_ThumbnailTries = 0;
@@ -544,6 +546,7 @@ void CSaguasMedia::CProvider::Poll()
 		m_LastCanNext = false;
 		m_LastCanPrev = false;
 		m_LastCanSeek = false;
+		m_aAppId[0] = '\0';
 		{
 			std::lock_guard<std::mutex> Lock(m_MediaStateMutex);
 			m_PendingCoverClear = true;
@@ -556,6 +559,13 @@ void CSaguasMedia::CProvider::Poll()
 	{
 		SafeRelease(m_pSession);
 		m_pSession = pSession;
+		m_aAppId[0] = '\0';
+		HSTRING AppId = nullptr;
+		if(SUCCEEDED(m_pSession->get_SourceAppUserModelId(&AppId)))
+		{
+			ReadHString(AppId, m_aAppId, sizeof(m_aAppId));
+			WindowsDeleteString(AppId);
+		}
 		{
 			std::lock_guard<std::mutex> Lock(m_MediaStateMutex);
 			m_aTitle[0] = '\0';
@@ -1009,6 +1019,7 @@ void CSaguasMedia::CProvider::Publish(bool Active, bool Playing, bool CanToggle,
 	State.m_TimestampMs = NowMs();
 	str_copy(State.m_aTitle, aTitle);
 	str_copy(State.m_aArtist, aArtist);
+	str_copy(State.m_aAppId, m_aAppId);
 
 	if(NewCover)
 	{
@@ -1046,6 +1057,7 @@ void CSaguasMedia::CProvider::PublishUnavailable()
 	State.m_TimestampMs = NowMs();
 	State.m_aTitle[0] = '\0';
 	State.m_aArtist[0] = '\0';
+	State.m_aAppId[0] = '\0';
 	if(!State.m_vCover.empty())
 	{
 		State.m_vCover.clear();
@@ -1090,6 +1102,17 @@ CSaguasMedia::CSaguasMedia() = default;
 CSaguasMedia::~CSaguasMedia()
 {
 	StopProvider();
+}
+
+CSaguasMedia::SNowPlaying CSaguasMedia::NowPlaying()
+{
+	std::lock_guard<std::mutex> Lock(m_StateMutex);
+	SNowPlaying Result;
+	Result.m_Playing = m_State.m_Active && m_State.m_Playing;
+	str_copy(Result.m_aTitle, m_State.m_aTitle);
+	str_copy(Result.m_aArtist, m_State.m_aArtist);
+	str_copy(Result.m_aAppId, m_State.m_aAppId);
+	return Result;
 }
 
 void CSaguasMedia::StopProvider()
@@ -1252,7 +1275,8 @@ void CSaguasMedia::OnRender()
 	if(NewCover)
 		UploadCover(State);
 
-	const float WaveTarget = State.m_Active && State.m_Playing ? 1.0f : 0.0f;
+	const bool Listening = !GameClient()->m_SaguasMusic.ListeningTo().empty();
+	const float WaveTarget = (State.m_Active && State.m_Playing) || Listening ? 1.0f : 0.0f;
 	m_WaveLevel += (WaveTarget - m_WaveLevel) * std::min(1.0f, Delta * 6.0f);
 	m_WaveTime += Delta;
 
@@ -1271,10 +1295,13 @@ void CSaguasMedia::OnRender()
 		Ui()->ClipEnable(&Island);
 		RenderExpanded(State, ContentAlpha, Scale, ChatActive);
 		Ui()->ClipDisable();
+		RenderPeople(Island, ContentAlpha, Scale, ChatActive);
 	}
 	else
 	{
 		m_Seeking = false;
+		m_VolumeDragging = false;
+		m_PeopleScroll = 0;
 	}
 
 	Graphics()->MapScreen(PreviousScreen);
@@ -1365,6 +1392,8 @@ void CSaguasMedia::RenderCompact(const CUIRect &Island, float Alpha, float Scale
 	const float MaxBarHeight = 7.0f * Scale;
 	const float CenterY = Island.y + Height + 2.0f * Scale + MaxBarHeight * 0.5f;
 	const float StartX = CenterX - (NumBars * BarWidth + (NumBars - 1) * BarGap) * 0.5f;
+	// Green while your music is being shared, so that it is never forgotten.
+	const ColorRGBA WaveColor = GameClient()->m_SaguasMusic.IsSharing() ? MenuStyle::Success : MenuStyle::Link;
 	Graphics()->TextureClear();
 	for(int i = 0; i < NumBars; i++)
 	{
@@ -1372,7 +1401,7 @@ void CSaguasMedia::RenderCompact(const CUIRect &Island, float Alpha, float Scale
 		const float BarHeight = mix(BarWidth, MaxBarHeight, std::clamp(Wave, 0.0f, 1.0f) * m_WaveLevel);
 		const float X = StartX + i * (BarWidth + BarGap);
 		Graphics()->DrawRect(X + 0.6f, CenterY - BarHeight * 0.5f + 0.6f, BarWidth, BarHeight, ColorRGBA(0.0f, 0.0f, 0.0f, WaveAlpha * 0.35f), IGraphics::CORNER_ALL, BarWidth * 0.5f);
-		Graphics()->DrawRect(X, CenterY - BarHeight * 0.5f, BarWidth, BarHeight, WithAlpha(MenuStyle::Link, WaveAlpha * 0.85f), IGraphics::CORNER_ALL, BarWidth * 0.5f);
+		Graphics()->DrawRect(X, CenterY - BarHeight * 0.5f, BarWidth, BarHeight, WithAlpha(WaveColor, WaveAlpha * 0.85f), IGraphics::CORNER_ALL, BarWidth * 0.5f);
 	}
 }
 
@@ -1525,14 +1554,7 @@ void CSaguasMedia::RenderExpanded(const SMediaState &State, float Alpha, float S
 	const CUIRect NextRect = {PlayRect.x + PlaySize + 6.0f * Scale, CenterY - NextSize * 0.5f, NextSize, NextSize};
 	const CUIRect BarRect = {BarX, BarY - 7.0f * Scale, BarWidth, BarHeight + 14.0f * Scale};
 
-	vec2 Mouse(-10000.0f, -10000.0f);
-	if(ChatActive)
-	{
-		const vec2 WindowSize(
-			(float)std::max(1, Graphics()->WindowWidth()),
-			(float)std::max(1, Graphics()->WindowHeight()));
-		Mouse = Ui()->UpdatedMousePos() * vec2(pScreen->w, pScreen->h) / WindowSize;
-	}
+	const vec2 Mouse = ChatActive ? MousePos() : vec2(-10000.0f, -10000.0f);
 
 	const bool AllowInput = ChatActive && Alpha > 0.6f;
 	const bool PlayEnabled = State.m_Active && State.m_CanToggle;
@@ -1608,6 +1630,208 @@ void CSaguasMedia::RenderExpanded(const SMediaState &State, float Alpha, float S
 		const float KnobRadius = 3.5f * Scale;
 		Graphics()->DrawRect(KnobX - KnobRadius, BarY + BarHeight * 0.5f - KnobRadius, KnobRadius * 2.0f, KnobRadius * 2.0f, ColorRGBA(0.85f, 0.90f, 1.0f, Alpha), IGraphics::CORNER_ALL, KnobRadius);
 	}
+
+	TextRender()->TextColor(OldTextColor);
+	TextRender()->TextOutlineColor(OldTextOutline);
+}
+
+vec2 CSaguasMedia::MousePos() const
+{
+	const CUIRect *pScreen = Ui()->Screen();
+	const vec2 WindowSize(
+		(float)std::max(1, Graphics()->WindowWidth()),
+		(float)std::max(1, Graphics()->WindowHeight()));
+	return Ui()->UpdatedMousePos() * vec2(pScreen->w, pScreen->h) / WindowSize;
+}
+
+void CSaguasMedia::RenderPeople(const CUIRect &Island, float Alpha, float Scale, bool ChatActive)
+{
+	CSaguasMusic &Music = GameClient()->m_SaguasMusic;
+	const std::vector<CSaguasMusic::SPerson> &vPeople = Music.People();
+
+	const ColorRGBA OldTextColor = TextRender()->GetTextColor();
+	const ColorRGBA OldTextOutline = TextRender()->GetTextOutlineColor();
+
+	constexpr int MaxRows = 5;
+	const float Padding = 9.0f * Scale;
+	const float HeaderHeight = 22.0f * Scale;
+	const float RowHeight = 25.0f * Scale;
+	const float FooterHeight = 15.0f * Scale;
+	const int NumRows = std::clamp((int)vPeople.size(), 1, MaxRows);
+	m_PeopleScroll = std::clamp(m_PeopleScroll, 0, std::max(0, (int)vPeople.size() - MaxRows));
+
+	CUIRect Panel = Island;
+	Panel.y += Island.h + 6.0f * Scale;
+	Panel.h = Padding * 2.0f + HeaderHeight + NumRows * RowHeight + FooterHeight;
+	const float Rounding = 14.0f * Scale;
+	CUIRect View;
+	Panel.Margin(1.0f, &View);
+	Graphics()->TextureClear();
+	Panel.Draw(WithAlpha(MenuStyle::Border, Alpha), IGraphics::CORNER_ALL, Rounding);
+	View.Draw(WithAlpha(MenuStyle::Panel, Alpha), IGraphics::CORNER_ALL, Rounding - 1.0f);
+	Panel.Margin(Padding, &View);
+
+	const vec2 Mouse = ChatActive ? MousePos() : vec2(-10000.0f, -10000.0f);
+	const bool AllowInput = ChatActive && Alpha > 0.6f;
+	const bool Clicked = AllowInput && Input()->KeyPress(KEY_MOUSE_1);
+	if(AllowInput && Panel.Inside(Mouse))
+	{
+		if(Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN))
+			m_PeopleScroll++;
+		if(Input()->KeyPress(KEY_MOUSE_WHEEL_UP))
+			m_PeopleScroll--;
+		m_PeopleScroll = std::clamp(m_PeopleScroll, 0, std::max(0, (int)vPeople.size() - MaxRows));
+	}
+
+	const auto DrawText = [&](const CUIRect &Rect, const char *pText, float Size, const ColorRGBA &Color, bool Center = false) {
+		char aText[512];
+		Ellipsize(TextRender(), Size, pText, Rect.w, aText, sizeof(aText));
+		TextRender()->TextColor(WithAlpha(Color, Alpha));
+		TextRender()->TextOutlineColor(ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f * Alpha));
+		const float X = Center ? Rect.x + (Rect.w - TextRender()->TextWidth(Size, aText)) * 0.5f : Rect.x;
+		TextRender()->Text(X, Rect.y + (Rect.h - Size) * 0.5f - Size * 0.1f, Size, aText);
+	};
+	const auto DoButton = [&](const CUIRect &Rect, const char *pText, bool Active) {
+		const bool Hover = AllowInput && Rect.Inside(Mouse);
+		const ColorRGBA Fill = Active ? MenuStyle::Accent : (Hover ? MenuStyle::TabHover : MenuStyle::SurfaceElevated);
+		Graphics()->TextureClear();
+		Rect.Draw(WithAlpha(Fill, Alpha * (Active && Hover ? 0.8f : 1.0f)), IGraphics::CORNER_ALL, Rect.h * 0.5f);
+		CUIRect Label;
+		Rect.VMargin(6.0f * Scale, &Label);
+		DrawText(Label, pText, 9.0f * Scale, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f), true);
+		return Hover && Clicked;
+	};
+
+	CUIRect Header, Row, Footer, Button;
+	View.HSplitTop(HeaderHeight, &Header, &View);
+	Header.h -= 4.0f * Scale;
+	Header.VSplitRight(140.0f * Scale, &Header, &Button);
+	char aBuf[512];
+	str_format(aBuf, sizeof(aBuf), "%s (%d)", Localize("Using the client"), (int)vPeople.size());
+	DrawText(Header, aBuf, 11.0f * Scale, MenuStyle::Link);
+	if(DoButton(Button, Music.IsSharing() ? Localize("Stop sharing") : Localize("Share my music"), Music.IsSharing()))
+		Music.SetSharing(!Music.IsSharing());
+
+	if(vPeople.empty())
+	{
+		View.HSplitTop(RowHeight, &Row, &View);
+		const char *pEmpty = Localize("Connecting...");
+		if(g_Config.m_SgPresence == 0)
+			pEmpty = Localize("Turn on sg_presence to see who is using the client");
+		else if(Music.IsConnected())
+			pEmpty = Localize("Nobody else is online right now");
+		DrawText(Row, pEmpty, 10.0f * Scale, MenuStyle::TextMuted);
+	}
+	const CSaguasMusic::SPerson *pListening = nullptr;
+	for(const CSaguasMusic::SPerson &Person : vPeople)
+		if(Person.m_Id == Music.ListeningTo())
+			pListening = &Person;
+
+	std::string ClickedId;
+	bool RowClicked = false;
+	for(int i = 0; i < std::min((int)vPeople.size(), MaxRows); i++)
+	{
+		const int Index = m_PeopleScroll + i;
+		const CSaguasMusic::SPerson &Person = vPeople[Index];
+		const bool Active = pListening == &Person;
+		View.HSplitTop(RowHeight, &Row, &View);
+		Row.h -= 2.0f * Scale;
+		if(Active || Index % 2 == 0)
+		{
+			Graphics()->TextureClear();
+			Row.Draw(WithAlpha(Active ? MenuStyle::TabHover : MenuStyle::RowAlt, Alpha), IGraphics::CORNER_ALL, 6.0f * Scale);
+		}
+		Row.VMargin(6.0f * Scale, &Row);
+
+		CUIRect Name, Song;
+		if(Person.m_Sharing)
+		{
+			Row.VSplitRight(62.0f * Scale, &Row, &Button);
+			Button.HMargin(3.0f * Scale, &Button);
+			if(DoButton(Button, Active ? Localize("Stop") : Localize("Listen"), Active))
+			{
+				RowClicked = true;
+				ClickedId = Active ? "" : Person.m_Id;
+			}
+			Row.VSplitRight(6.0f * Scale, &Row, nullptr);
+		}
+		Row.VSplitLeft(110.0f * Scale, &Name, &Song);
+		Name.VSplitRight(6.0f * Scale, &Name, nullptr);
+		DrawText(Name, Person.m_aName, 10.5f * Scale, ColorRGBA(1.0f, 1.0f, 1.0f, Person.m_Sharing ? 0.96f : 0.6f));
+
+		if(!Person.m_Sharing)
+			str_copy(aBuf, Localize("not sharing"));
+		else if(Person.m_aTitle[0] == '\0')
+			str_copy(aBuf, Localize("nothing playing"));
+		else if(Person.m_aArtist[0] == '\0')
+			str_copy(aBuf, Person.m_aTitle);
+		else
+			str_format(aBuf, sizeof(aBuf), "%s - %s", Person.m_aTitle, Person.m_aArtist);
+		DrawText(Song, aBuf, 9.5f * Scale, Person.m_Sharing && Person.m_aTitle[0] != '\0' ? MenuStyle::TextSecondary : MenuStyle::TextMuted);
+	}
+
+	View.HSplitBottom(FooterHeight - 3.0f * Scale, nullptr, &Footer);
+	if(pListening != nullptr)
+	{
+		CUIRect Volume, Bar;
+		Footer.VSplitRight(130.0f * Scale, &Footer, &Volume);
+		Volume.VSplitLeft(48.0f * Scale, &Volume, &Bar);
+		str_format(aBuf, sizeof(aBuf), "%s", Localize("Volume"));
+		DrawText(Volume, aBuf, 9.0f * Scale, MenuStyle::TextMuted);
+		if(Clicked && Bar.Inside(Mouse))
+			m_VolumeDragging = true;
+		m_VolumeDragging = m_VolumeDragging && AllowInput && Input()->KeyIsPressed(KEY_MOUSE_1);
+		if(m_VolumeDragging)
+			g_Config.m_SgMusicVolume = std::clamp(round_to_int((Mouse.x - Bar.x) / Bar.w * 100.0f), 0, 100);
+		const float BarHeight = 4.0f * Scale;
+		const float BarY = Bar.y + (Bar.h - BarHeight) * 0.5f;
+		Graphics()->TextureClear();
+		Graphics()->DrawRect(Bar.x, BarY, Bar.w, BarHeight, ColorRGBA(1.0f, 1.0f, 1.0f, 0.12f * Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
+		if(g_Config.m_SgMusicVolume > 0)
+			Graphics()->DrawRect(Bar.x, BarY, std::max(BarHeight, Bar.w * g_Config.m_SgMusicVolume / 100.0f), BarHeight, WithAlpha(MenuStyle::Accent, Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
+	}
+	else
+	{
+		m_VolumeDragging = false;
+	}
+
+	const char *pStatus = Localize("Only the sound of your music app is sent, over a public server.");
+	ColorRGBA StatusColor = MenuStyle::TextMuted;
+	switch(Music.ShareState())
+	{
+	case CSaguasMusic::EShareState::NO_APP:
+		pStatus = Localize("Could not find the sound of your music app");
+		StatusColor = MenuStyle::Warning;
+		break;
+	case CSaguasMusic::EShareState::UNSUPPORTED:
+		pStatus = Localize("This Windows cannot share the music");
+		StatusColor = MenuStyle::Danger;
+		break;
+	case CSaguasMusic::EShareState::READY:
+	case CSaguasMusic::EShareState::SENDING:
+		str_format(aBuf, sizeof(aBuf), "%s: %d", Localize("Listening to your music"), Music.NumListeners());
+		pStatus = aBuf;
+		StatusColor = MenuStyle::Success;
+		break;
+	case CSaguasMusic::EShareState::OFF:
+		if(pListening != nullptr && g_Config.m_SndEnable == 0)
+		{
+			pStatus = Localize("Turn on the game sound to listen");
+			StatusColor = MenuStyle::Warning;
+		}
+		else if(pListening != nullptr)
+		{
+			str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Listening to"), pListening->m_aName);
+			pStatus = aBuf;
+			StatusColor = MenuStyle::Success;
+		}
+		break;
+	}
+	DrawText(Footer, pStatus, 8.5f * Scale, StatusColor);
+
+	// Last: the list may change here.
+	if(RowClicked)
+		Music.Listen(ClickedId);
 
 	TextRender()->TextColor(OldTextColor);
 	TextRender()->TextOutlineColor(OldTextOutline);

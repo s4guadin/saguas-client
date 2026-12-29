@@ -2742,6 +2742,8 @@ if(CLIENT)
     components/saguas_translate.h
     components/saguas_alerts.cpp
     components/saguas_alerts.h
+    components/saguas_app_audio.cpp
+    components/saguas_app_audio.h
     components/saguas_badge.cpp
     components/saguas_badge.h
     components/saguas_focus.cpp
@@ -2759,6 +2761,10 @@ if(CLIENT)
     components/saguas_media.cpp
     components/saguas_media.h
     components/saguas_media_winrt.h
+    components/saguas_mqtt.cpp
+    components/saguas_mqtt.h
+    components/saguas_music.cpp
+    components/saguas_music.h
     components/saguas_presence.cpp
     components/saguas_presence.h
     components/saguas_screen.cpp

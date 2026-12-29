@@ -3638,3 +3638,48 @@ Hold the key and speak
 Speak to test
 == Fale para testar
 
+Using the client
+== Usando o client
+
+Stop sharing
+== Parar de compartilhar
+
+Share my music
+== Compartilhar minha música
+
+Turn on sg_presence to see who is using the client
+== Ligue o sg_presence para ver quem usa o client
+
+Nobody else is online right now
+== Ninguém mais está online agora
+
+Stop
+== Parar
+
+Listen
+== Ouvir
+
+not sharing
+== não está compartilhando
+
+nothing playing
+== nada tocando
+
+Only the sound of your music app is sent, over a public server.
+== Só o som do seu app de música é enviado, por um servidor público.
+
+Could not find the sound of your music app
+== Não achei o som do seu app de música
+
+This Windows cannot share the music
+== Este Windows não consegue compartilhar a música
+
+Listening to your music
+== Ouvindo a sua música
+
+Turn on the game sound to listen
+== Ligue o som do jogo para ouvir
+
+Listening to
+== Ouvindo
+

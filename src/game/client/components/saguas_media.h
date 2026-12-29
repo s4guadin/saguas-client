@@ -27,6 +27,17 @@ public:
 
 	int Sizeof() const override { return sizeof(*this); }
 
+	struct SNowPlaying
+	{
+		bool m_Playing = false;
+		char m_aTitle[192] = "";
+		char m_aArtist[192] = "";
+		// Windows id of the app that plays the music.
+		char m_aAppId[256] = "";
+	};
+	// Can be called from any thread.
+	SNowPlaying NowPlaying();
+
 private:
 	struct SMediaState
 	{
@@ -45,6 +56,7 @@ private:
 		int m_CoverHeight = 0;
 		char m_aTitle[192] = "";
 		char m_aArtist[192] = "";
+		char m_aAppId[256] = "";
 		std::vector<uint8_t> m_vCover;
 	};
 
@@ -58,6 +70,8 @@ private:
 	void RenderIsland(const CUIRect &Island, float Scale);
 	void RenderCompact(const CUIRect &Island, float Alpha, float Scale);
 	void RenderExpanded(const SMediaState &State, float Alpha, float Scale, bool ChatActive);
+	void RenderPeople(const CUIRect &Island, float Alpha, float Scale, bool ChatActive);
+	vec2 MousePos() const;
 
 	std::unique_ptr<CProvider> m_pProvider;
 	std::mutex m_StateMutex;
@@ -81,6 +95,10 @@ private:
 
 	bool m_Seeking = false;
 	double m_SeekPreview = 0.0;
+
+	// People list below the player.
+	int m_PeopleScroll = 0;
+	bool m_VolumeDragging = false;
 };
 
 #endif // GAME_CLIENT_COMPONENTS_SAGUAS_MEDIA_H
