@@ -29,7 +29,9 @@ public:
 	void OnMessage(int MsgType, void *pRawMsg) override;
 
 	// False without a start and finish line, or when you are not playing.
-	bool Visible() const { return m_Visible; }
+	bool Available() const { return m_Available; }
+	// The same, but also asks if the bar is turned on.
+	bool Visible() const;
 	float Progress() const { return m_Progress; }
 	SBest Best() const;
 
@@ -41,7 +43,7 @@ private:
 	std::vector<int> m_vDistances;
 	int m_StartDistance = 0;
 	bool m_Built = false;
-	bool m_Visible = false;
+	bool m_Available = false;
 	float m_Progress = 0.0f;
 	// Per map, kept until the client is closed.
 	std::map<std::string, SBest> m_Bests;

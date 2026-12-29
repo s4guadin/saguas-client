@@ -158,13 +158,20 @@ void CVoting::SaguasAutoVote()
 	}
 
 	const int Seconds = GameClient()->CurrentRaceTime();
-	if(Seconds < g_Config.m_SgAutoVoteNoMapTime)
+	// Far from the start counts as well, on maps where the way is known.
+	const CSaguasProgress &Progress = GameClient()->m_SaguasProgress;
+	const int Percent = Progress.Available() && GameClient()->LastRaceTick() >= 0 ? (int)(Progress.Progress() * 100.0f) : 0;
+	const bool Far = Percent >= g_Config.m_SgAutoVoteNoMapProgress;
+	if(Seconds < g_Config.m_SgAutoVoteNoMapTime && !Far)
 		return;
 
 	Vote(-1);
 
 	char aBuf[128];
-	str_format(aBuf, sizeof(aBuf), Localize("Voted no: you are %d:%02d into the run"), Seconds / 60, Seconds % 60);
+	if(Far)
+		str_format(aBuf, sizeof(aBuf), Localize("Voted no: you are %d%% into the map"), Percent);
+	else
+		str_format(aBuf, sizeof(aBuf), Localize("Voted no: you are %d:%02d into the run"), Seconds / 60, Seconds % 60);
 	GameClient()->Echo(aBuf);
 }
 

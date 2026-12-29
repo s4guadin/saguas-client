@@ -708,41 +708,42 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 	{
 		Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Adjustments"), pNote);
 		SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Choose a mode to adjust the prediction."), 11.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
-		return;
 	}
-
-	float Height = 2.0f * SLIDER_HEIGHT + 2.0f * ROW_HEIGHT;
-	if(Mode == SG_INPUTS_ACLIENT)
-		Height += SLIDER_HEIGHT;
 	else
-		Height += 2.0f * ROW_HEIGHT;
-
-	Card = SaguasCard(Ui(), TextRender(), &MainView, Height, Localize("Adjustments"), pNote);
-	SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Prediction offset (0.01 ticks)"), pAmount, 0, 1000);
-	if(Mode == SG_INPUTS_ACLIENT)
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAclientInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgAclientInputLatencyComp, 0, 50, "%");
-	if(pAdaptiveJitter)
-		SaguasToggleRow(Ui(), TextRender(), pAdaptiveJitter, SaguasRow(&Card), Localize("Follow the ping variation"), pAdaptiveJitter);
-	if(pCollisionClamp)
-		SaguasToggleRow(Ui(), TextRender(), pCollisionClamp, SaguasRow(&Card), Localize("Stop the tee at walls"), pCollisionClamp);
-	SaguasSliderRow(Ui(), TextRender(), pOthersAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Offset for other tees (0.01 ticks)"), pOthersAmount, 0, 1000);
-
-	const CUIRect InterpolationRow = SaguasRow(&Card);
-	CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), InterpolationRow, Localize("Interpolation"), InterpolationRow.w * 0.5f);
-	static CButtonContainer s_aInterpolationButtons[3];
-	static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
-	static const char *s_apAxv3InterpolationNames[3] = {"Monotone", "Cubic", "Smooth"};
-	for(int i = 0; i < 3; i++)
 	{
-		CUIRect Button;
-		Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
-		Button.Margin(1.0f, &Button);
-		const char *pName = Mode == SG_INPUTS_AXV3 ? s_apAxv3InterpolationNames[i] : s_apInterpolationNames[i];
-		if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(pName), *pInterpolation == i + 1, &Button, SegmentCorners(i, 3)))
-			*pInterpolation = i + 1;
-	}
+		float Height = 2.0f * SLIDER_HEIGHT + 2.0f * ROW_HEIGHT;
+		if(Mode == SG_INPUTS_ACLIENT)
+			Height += SLIDER_HEIGHT;
+		else
+			Height += 2.0f * ROW_HEIGHT;
 
-	SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
+		Card = SaguasCard(Ui(), TextRender(), &MainView, Height, Localize("Adjustments"), pNote);
+		SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Prediction offset (0.01 ticks)"), pAmount, 0, 1000);
+		if(Mode == SG_INPUTS_ACLIENT)
+			SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAclientInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgAclientInputLatencyComp, 0, 50, "%");
+		if(pAdaptiveJitter)
+			SaguasToggleRow(Ui(), TextRender(), pAdaptiveJitter, SaguasRow(&Card), Localize("Follow the ping variation"), pAdaptiveJitter);
+		if(pCollisionClamp)
+			SaguasToggleRow(Ui(), TextRender(), pCollisionClamp, SaguasRow(&Card), Localize("Stop the tee at walls"), pCollisionClamp);
+		SaguasSliderRow(Ui(), TextRender(), pOthersAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Offset for other tees (0.01 ticks)"), pOthersAmount, 0, 1000);
+
+		const CUIRect InterpolationRow = SaguasRow(&Card);
+		CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), InterpolationRow, Localize("Interpolation"), InterpolationRow.w * 0.5f);
+		static CButtonContainer s_aInterpolationButtons[3];
+		static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
+		static const char *s_apAxv3InterpolationNames[3] = {"Monotone", "Cubic", "Smooth"};
+		for(int i = 0; i < 3; i++)
+		{
+			CUIRect Button;
+			Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
+			Button.Margin(1.0f, &Button);
+			const char *pName = Mode == SG_INPUTS_AXV3 ? s_apAxv3InterpolationNames[i] : s_apInterpolationNames[i];
+			if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(pName), *pInterpolation == i + 1, &Button, SegmentCorners(i, 3)))
+				*pInterpolation = i + 1;
+		}
+
+		SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
+	}
 
 	const bool FinishName = g_Config.m_SgFinishName != 0;
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
@@ -759,10 +760,13 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 	}
 
 	const bool AutoVote = g_Config.m_SgAutoVoteNoMap != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (AutoVote ? SLIDER_HEIGHT : 0.0f), Localize("Votes"));
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (AutoVote ? 2.0f * SLIDER_HEIGHT : 0.0f), Localize("Votes"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMap, SaguasRow(&Card, 30.0f), Localize("Vote no on map changes during a run"), &g_Config.m_SgAutoVoteNoMap, true, Localize("Votes about players are never answered for you."));
 	if(AutoVote)
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Only after"), &g_Config.m_SgAutoVoteNoMapTime, 10, 1800, "s");
+	{
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapProgress, SaguasRow(&Card, SLIDER_HEIGHT), Localize("From this part of the map on"), &g_Config.m_SgAutoVoteNoMapProgress, 5, 100, "%");
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Or after this time"), &g_Config.m_SgAutoVoteNoMapTime, 10, 1800, "s");
+	}
 
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Gores"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, 30.0f), Localize("Back to your weapon after hammering"), &g_Config.m_SgGores, true, Localize("The hammer becomes a tap: the weapon comes back as soon as the hit lands."));

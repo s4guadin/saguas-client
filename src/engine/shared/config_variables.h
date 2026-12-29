@@ -86,6 +86,7 @@ MACRO_CONFIG_INT(SgPracticeCopyPlayers, sg_practice_copy_players, 1, 0, 1, CFGFL
 MACRO_CONFIG_INT(SgGores, sg_gores, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Switch back to your weapon right after a hammer hit")
 MACRO_CONFIG_INT(SgAutoVoteNoMap, sg_auto_vote_no_map, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Vote no on map changes once your run is long enough")
 MACRO_CONFIG_INT(SgAutoVoteNoMapTime, sg_auto_vote_no_map_time, 120, 10, 1800, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Seconds of run needed before voting no on a map change")
+MACRO_CONFIG_INT(SgAutoVoteNoMapProgress, sg_auto_vote_no_map_progress, 20, 5, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Percentage of the map after which map changes are voted no as well, no matter the time")
 MACRO_CONFIG_INT(SgFinishName, sg_finish_name, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Change your name close to the finish line")
 MACRO_CONFIG_STR(SgFinishNameText, sg_finish_name_text, 16, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Name used close to the finish line")
 MACRO_CONFIG_INT(SgFinishNameDistance, sg_finish_name_distance, 25, 3, 120, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Distance in tiles that counts as close to the finish line")

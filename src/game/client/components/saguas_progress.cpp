@@ -31,7 +31,7 @@ void CSaguasProgress::OnMapLoad()
 	m_vDistances.clear();
 	m_StartDistance = 0;
 	m_Built = false;
-	m_Visible = false;
+	m_Available = false;
 	m_Progress = 0.0f;
 }
 
@@ -194,10 +194,16 @@ CSaguasProgress::SBest CSaguasProgress::Best() const
 	return It == m_Bests.end() ? SBest() : It->second;
 }
 
+bool CSaguasProgress::Visible() const
+{
+	return m_Available && g_Config.m_SgMapProgress != 0;
+}
+
 void CSaguasProgress::OnNewSnapshot()
 {
-	m_Visible = false;
-	if(g_Config.m_SgMapProgress == 0 || Client()->State() != IClient::STATE_ONLINE)
+	m_Available = false;
+	// The automatic vote needs it too, see CVoting::SaguasAutoVote.
+	if((g_Config.m_SgMapProgress == 0 && g_Config.m_SgAutoVoteNoMap == 0) || Client()->State() != IClient::STATE_ONLINE)
 		return;
 	const CGameClient::CSnapState &Snap = GameClient()->m_Snap;
 	// Fast practice shows a local world, not your run.
@@ -211,7 +217,7 @@ void CSaguasProgress::OnNewSnapshot()
 	const int Distance = DistanceAt(vec2(Snap.m_pLocalCharacter->m_X, Snap.m_pLocalCharacter->m_Y));
 	if(Distance >= 0)
 		m_Progress = std::clamp(1.0f - (float)Distance / (float)m_StartDistance, 0.0f, 1.0f);
-	m_Visible = true;
+	m_Available = true;
 
 	// Only runs count: not before the start, not with the server's /practice.
 	const auto &Character = Snap.m_aCharacters[Snap.m_LocalClientId];

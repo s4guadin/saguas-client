@@ -3860,8 +3860,14 @@ Vote no on map changes during a run
 Votes about players are never answered for you.
 == Votações sobre jogadores nunca são respondidas por você.
 
-Only after
-== Só depois de
+From this part of the map on
+== A partir desta parte do mapa
+
+Or after this time
+== Ou depois deste tempo
+
+Voted no: you are %d%% into the map
+== Votei não: você já fez %d%% do mapa
 
 Voted no: you are %d:%02d into the run
 == Votei não: você está com %d:%02d de run
