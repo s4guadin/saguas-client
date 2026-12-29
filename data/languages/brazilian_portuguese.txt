@@ -3896,3 +3896,12 @@ Show how far you are from the finish
 The mark on the bar is your best of this session.
 == A marca na barra é o seu melhor desta sessão.
 
+Frozen tees nearby
+== Congelados próximos
+
+Show them at the edge of the screen
+== Mostrar na borda da tela
+
+Only the ones you cannot see, with the distance in tiles. Type /showall 1 in the chat to see farther ones.
+== Só os que você não está vendo, com a distância em blocos. Digite /showall 1 no chat para ver os mais longe.
+

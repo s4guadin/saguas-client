@@ -76,6 +76,8 @@ MACRO_CONFIG_INT(SgKogSource, sg_kog_source, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_S
 MACRO_CONFIG_INT(SgKogViewMode, sg_kog_view_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "View mode in the KoG stats tab (0 = individual, 1 = team)")
 MACRO_CONFIG_INT(SgAlertUnfreeze, sg_alert_unfreeze, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Notify when unfreezing while the game is in the background")
 MACRO_CONFIG_INT(SgAlertMoved, sg_alert_moved, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Notify when moved or the block changes while the game is in the background")
+MACRO_CONFIG_INT(SgFrozenIndicator, sg_frozen_indicator, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show frozen tees outside of the screen at its edge")
+MACRO_CONFIG_INT(SgFrozenIndicatorRange, sg_frozen_indicator_range, 60, 20, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Distance in tiles up to which frozen tees are shown at the edge of the screen")
 MACRO_CONFIG_INT(SgMapProgress, sg_map_progress, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show how far you are on the map and your best of the session")
 MACRO_CONFIG_INT(SgLastAlive, sg_last_alive, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show a warning when you are the last one alive in your team")
 MACRO_CONFIG_INT(SgPerformance, sg_performance, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Turn off particles and effects for more FPS")

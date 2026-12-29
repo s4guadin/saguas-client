@@ -569,6 +569,73 @@ void CHud::RenderSaguasProgress()
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
+// saguas: frozen tees outside of the screen, drawn at its edge in their direction.
+void CHud::RenderSaguasFrozen()
+{
+	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+	// In fast practice the tees come from the local world, but not who is frozen.
+	if(g_Config.m_SgFrozenIndicator == 0 || LocalId < 0 || GameClient()->m_Snap.m_SpecInfo.m_Active ||
+		GameClient()->m_Snap.m_pLocalCharacter == nullptr || GameClient()->m_SaguasPractice.IsActive())
+	{
+		return;
+	}
+
+	struct SFrozen
+	{
+		int m_ClientId;
+		vec2 m_Offset; // from the middle of the screen, in HUD units
+		float m_Tiles;
+	};
+	SFrozen aFrozen[MAX_CLIENTS];
+	int Num = 0;
+
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+	const CScreenRect World = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom);
+	const float Scale = m_Height / (World.m_BottomRight.y - World.m_TopLeft.y);
+	const float IconSize = 18.0f;
+	const vec2 Edge = vec2(m_Width / 2.0f - IconSize * 0.7f, m_Height / 2.0f - IconSize * 0.9f);
+	const vec2 LocalPos = GameClient()->m_aClients[LocalId].m_RenderPos;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		const CGameClient::CClientData &Client = GameClient()->m_aClients[i];
+		if(i == LocalId || !Client.m_Active || !GameClient()->m_Snap.m_aCharacters[i].m_Active || GameClient()->IsOtherTeam(i))
+			continue;
+		if(Client.m_FreezeEnd == 0 && !Client.m_LiveFrozen)
+			continue;
+		const vec2 Offset = (Client.m_RenderPos - Center) * Scale;
+		const float Tiles = distance(Client.m_RenderPos, LocalPos) / 32.0f;
+		const bool OnScreen = absolute(Offset.x) < m_Width / 2.0f && absolute(Offset.y) < m_Height / 2.0f;
+		if(OnScreen || Tiles > g_Config.m_SgFrozenIndicatorRange)
+			continue;
+		aFrozen[Num++] = {i, Offset, Tiles};
+	}
+	// The closest one is drawn last, on top of the others.
+	std::sort(aFrozen, aFrozen + Num, [](const SFrozen &a, const SFrozen &b) { return a.m_Tiles > b.m_Tiles; });
+
+	constexpr int MAX_SHOWN = 10;
+	for(int i = std::max(0, Num - MAX_SHOWN); i < Num; i++)
+	{
+		const SFrozen &Frozen = aFrozen[i];
+		const float ToEdge = std::max(absolute(Frozen.m_Offset.x) / Edge.x, absolute(Frozen.m_Offset.y) / Edge.y);
+		const vec2 Pos = vec2(m_Width, m_Height) / 2.0f + Frozen.m_Offset / ToEdge;
+		// From full size nearby to 60% at the end of the range.
+		const float Size = IconSize * mix(1.0f, 0.6f, std::min(1.0f, Frozen.m_Tiles / g_Config.m_SgFrozenIndicatorRange));
+
+		Graphics()->TextureClear();
+		Graphics()->DrawRect(Pos.x - Size * 0.6f, Pos.y - Size * 0.6f, Size * 1.2f, Size * 1.2f, MenuStyle::Panel.WithAlpha(0.6f), IGraphics::CORNER_ALL, Size * 0.6f);
+		CTeeRenderInfo TeeInfo = GameClient()->m_aClients[Frozen.m_ClientId].m_RenderInfo;
+		TeeInfo.m_Size = Size;
+		RenderTools()->RenderIdleTeeAtCenter(&TeeInfo, Pos, EMOTE_PAIN, normalize(Frozen.m_Offset));
+
+		char aBuf[16];
+		str_format(aBuf, sizeof(aBuf), "%d", round_to_int(Frozen.m_Tiles));
+		const float FontSize = 5.0f;
+		TextRender()->TextColor(MenuStyle::Link);
+		TextRender()->Text(Pos.x - TextRender()->TextWidth(FontSize, aBuf) / 2.0f, Pos.y + Size * 0.6f - 1.5f, FontSize, aBuf);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+}
+
 // saguas: tells you that everybody else in your team is frozen.
 void CHud::RenderSaguasLastAlive()
 {
@@ -1908,6 +1975,7 @@ void CHud::OnRender()
 		RenderSaguasLastAlive();
 		RenderSaguasPractice();
 		RenderSaguasProgress();
+		RenderSaguasFrozen();
 		RenderTextInfo();
 		RenderLocalTime((m_Width / 7) * 3);
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK)

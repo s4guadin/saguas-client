@@ -101,6 +101,7 @@ class CHud : public CComponent
 	void RenderPauseNotification();
 	void RenderSaguasLastAlive();
 	void RenderSaguasProgress();
+	void RenderSaguasFrozen();
 	void RenderSaguasPractice();
 	void RenderSuddenDeath();
 

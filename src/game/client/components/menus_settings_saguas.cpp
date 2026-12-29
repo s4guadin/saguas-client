@@ -650,6 +650,12 @@ void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertMoved, SaguasRow(&Card), Localize("Notify when moved or the block changes (background)"), &g_Config.m_SgAlertMoved);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLastAlive, SaguasRow(&Card), Localize("Warn on screen when you are the last one alive"), &g_Config.m_SgLastAlive, true, Localize("Shows up when everybody else in your team is frozen."));
 
+	const bool FrozenIndicator = g_Config.m_SgFrozenIndicator != 0;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FrozenIndicator ? SLIDER_HEIGHT : 0.0f), Localize("Frozen tees nearby"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicator, SaguasRow(&Card, 30.0f), Localize("Show them at the edge of the screen"), &g_Config.m_SgFrozenIndicator, true, Localize("Only the ones you cannot see, with the distance in tiles. Type /showall 1 in the chat to see farther ones."));
+	if(FrozenIndicator)
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicatorRange, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Distance"), &g_Config.m_SgFrozenIndicatorRange, 20, 200, Localize(" tiles"));
+
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("How to notify"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertSound, SaguasRow(&Card), Localize("Sound alert"), &g_Config.m_SgAlertSound);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertFlash, SaguasRow(&Card), Localize("Flash taskbar"), &g_Config.m_SgAlertFlash);
