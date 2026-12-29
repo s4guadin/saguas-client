@@ -33,15 +33,10 @@ namespace
 	{
 		switch(Mode)
 		{
-		case SG_INPUTS_FAST: return &g_Config.m_SgFastInputAmount;
-		case SG_INPUTS_BEST: return &g_Config.m_SgBestInputAmount;
-		case SG_INPUTS_SAIKO: return &g_Config.m_SgSaikoInputAmount;
-		case SG_INPUTS_DELTA: return &g_Config.m_SgDeltaInputAmount;
-		case SG_INPUTS_F: return &g_Config.m_SgFInputAmount;
-		case SG_INPUTS_CLOUD: return &g_Config.m_SgCloudInputAmount;
-		case SG_INPUTS_MEOW: return &g_Config.m_SgMeowInputAmount;
-		case SG_INPUTS_SNOW: return &g_Config.m_SgSnowInputAmount;
-		case SG_INPUTS_NEXT: return &g_Config.m_SgNextInputAmount;
+		case SG_INPUTS_ACLIENT: return &g_Config.m_SgAclientInputAmount;
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30InputAmount;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2InputAmount;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3InputAmount;
 		default: return nullptr;
 		}
 	}
@@ -50,38 +45,65 @@ namespace
 	{
 		switch(Mode)
 		{
-		case SG_INPUTS_FAST: return &g_Config.m_SgFastInputOthers;
-		case SG_INPUTS_BEST: return &g_Config.m_SgBestInputOthers;
-		case SG_INPUTS_SAIKO: return &g_Config.m_SgSaikoInputOthers;
-		case SG_INPUTS_DELTA: return &g_Config.m_SgDeltaInputOthers;
-		case SG_INPUTS_F: return &g_Config.m_SgFInputOthers;
-		case SG_INPUTS_CLOUD: return &g_Config.m_SgCloudInputOthers;
-		case SG_INPUTS_MEOW: return &g_Config.m_SgMeowInputOthers;
-		case SG_INPUTS_SNOW: return &g_Config.m_SgSnowInputOthers;
-		case SG_INPUTS_NEXT: return &g_Config.m_SgNextInputOthers;
+		case SG_INPUTS_ACLIENT: return &g_Config.m_SgAclientInputOthers;
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30InputOthers;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2InputOthers;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3InputOthers;
+		default: return nullptr;
+		}
+	}
+
+	int *ModeOthersAmount(int Mode)
+	{
+		switch(Mode)
+		{
+		case SG_INPUTS_ACLIENT: return &g_Config.m_SgAclientInputOthersAmount;
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30InputOthersAmount;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2InputOthersAmount;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3InputOthersAmount;
+		default: return nullptr;
+		}
+	}
+
+	int *ModeInterpolation(int Mode)
+	{
+		switch(Mode)
+		{
+		case SG_INPUTS_ACLIENT: return &g_Config.m_SgAclientInputInterpolation;
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30InputInterpolation;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2InputInterpolation;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3InputInterpolation;
+		default: return nullptr;
+		}
+	}
+
+	int *ModeAdaptiveJitter(int Mode)
+	{
+		switch(Mode)
+		{
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30AdaptiveJitter;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2AdaptiveJitter;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3AdaptiveJitter;
+		default: return nullptr;
+		}
+	}
+
+	int *ModeCollisionClamp(int Mode)
+	{
+		switch(Mode)
+		{
+		case SG_INPUTS_AX30: return &g_Config.m_SgAx30CollisionClamp;
+		case SG_INPUTS_AXV2: return &g_Config.m_SgAxv2CollisionClamp;
+		case SG_INPUTS_AXV3: return &g_Config.m_SgAxv3CollisionClamp;
 		default: return nullptr;
 		}
 	}
 
 	void DefaultModeAmount(int Mode)
 	{
-		int *pValue = ModeAmount(Mode);
-		if(!pValue || *pValue != 0)
-			return;
-
-		switch(Mode)
-		{
-		case SG_INPUTS_FAST: *pValue = 20; break;
-		case SG_INPUTS_BEST: *pValue = 100; break;
-		case SG_INPUTS_SAIKO: *pValue = 100; break;
-		case SG_INPUTS_DELTA: *pValue = 100; break;
-		case SG_INPUTS_F: *pValue = 1000; break;
-		case SG_INPUTS_CLOUD: *pValue = 100; break;
-		case SG_INPUTS_MEOW: *pValue = 500000; break;
-		case SG_INPUTS_SNOW: *pValue = 100; break;
-		case SG_INPUTS_NEXT: *pValue = 100; break;
-		default: break;
-		}
+		int *pAmount = ModeAmount(Mode);
+		if(pAmount && *pAmount == 0)
+			*pAmount = 100;
 	}
 
 	// Icons of the bundled Font Awesome font that have no FontIcon constant.
@@ -357,6 +379,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		TAB_CREDITS,
 		TAB_ACHIEVEMENTS,
 		TAB_TRANSLATE,
+		TAB_PRACTICE,
 		NUM_TABS,
 	};
 
@@ -427,6 +450,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		{FontIcon::HEART, Localize("Credits"), Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
 		{ICON_MEDAL, Localize("Achievements"), Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
 		{ICON_LANGUAGE, Localize("Translation"), Localize("Chat translation"), Localize("Read and write the chat in other languages."), &CMenus::RenderSettingsSaguasTranslate},
+		{FontIcon::ARROWS_ROTATE, Localize("Practice"), Localize("Fast practice"), Localize("Play a local copy of the world without touching your run."), &CMenus::RenderSettingsSaguasPractice},
 	};
 
 	// Sidebar
@@ -452,7 +476,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		SaguasLabel(Ui(), TextRender(), Label, aPages[Tab].m_pName, 12.5f, TEXTALIGN_ML, Color);
 	};
 
-	// Three group labels and gaps, ten buttons with spacing.
+	// Three group labels and gaps, eleven buttons with spacing.
 	const float SidebarButtonHeight = std::clamp((Sidebar.h - 3.0f * (18.0f + 8.0f)) / (float)NUM_TABS - 2.0f, 14.0f, 28.0f);
 	Sidebar.HSplitBottom(SidebarButtonHeight, &Sidebar, &Button);
 	DoSidebarButton(TAB_CREDITS, Button);
@@ -462,7 +486,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		const char *m_pName;
 		std::vector<int> m_vTabs;
 	} aGroups[] = {
-		{Localize("Game"), {TAB_INPUTS, TAB_FOCUS, TAB_ALERTS}},
+		{Localize("Game"), {TAB_INPUTS, TAB_PRACTICE, TAB_FOCUS, TAB_ALERTS}},
 		{Localize("Appearance"), {TAB_BADGE, TAB_SCREEN}},
 		{Localize("Community"), {TAB_VOICE, TAB_TRANSLATE, TAB_TWITCH, TAB_KOG, TAB_ACHIEVEMENTS}},
 	};
@@ -590,15 +614,41 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 	Card.HSplitTop(6.0f, nullptr, &Card);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgScreenRatio, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal scale"), &g_Config.m_SgScreenRatio, 50, 200, "%");
 
+	const bool Performance = g_Config.m_SgPerformance != 0;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT + (Performance ? 30.0f : 0.0f), Localize("Performance"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformance, SaguasRow(&Card, 30.0f), Localize("Turn off particles and effects"), &g_Config.m_SgPerformance, true, Localize("Smoke, blood, sparks, skid marks and damage numbers stop being drawn."));
+	if(Performance)
+		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformanceKeepExplosions, SaguasRow(&Card, 30.0f), Localize("Keep explosions"), &g_Config.m_SgPerformanceKeepExplosions, true, Localize("They show where a shot landed."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_GfxHighDetail, SaguasRow(&Card), Localize("High graphics detail"), &g_Config.m_GfxHighDetail);
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Map progress"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, 30.0f), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("The mark on the bar is your best of this session."));
+
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Spectators"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, 30.0f), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));
 }
 
+void CMenus::RenderSettingsSaguasPractice(CUIRect &MainView)
+{
+	const bool Active = GameClient()->m_SaguasPractice.IsActive();
+
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Local world"),
+		Localize("Nothing you do in practice reaches the server, and your tee stays where it was."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPracticeCopyPlayers, SaguasRow(&Card, 30.0f), Localize("Bring the other tees along"), &g_Config.m_SgPracticeCopyPlayers, true, Localize("They stand where they were and you can hook and hammer them."));
+	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Active ? Localize("Practice is on") : Localize("Practice is off"), 11.5f, TEXTALIGN_ML, Active ? MenuStyle::Success : MenuStyle::TextMuted);
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("How to use"));
+	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Console (F1): sg_practice turns it on and off."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("For a key: bind f9 \"sg_practice\""), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("In the chat, /practice lists the training commands."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+}
+
 void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 {
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT, Localize("Events"));
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("Events"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertUnfreeze, SaguasRow(&Card), Localize("Notify when unfreezing (background)"), &g_Config.m_SgAlertUnfreeze);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertMoved, SaguasRow(&Card), Localize("Notify when moved or the block changes (background)"), &g_Config.m_SgAlertMoved);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLastAlive, SaguasRow(&Card), Localize("Warn on screen when you are the last one alive"), &g_Config.m_SgLastAlive, true, Localize("Shows up when everybody else in your team is frozen."));
 
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("How to notify"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertSound, SaguasRow(&Card), Localize("Sound alert"), &g_Config.m_SgAlertSound);
@@ -624,95 +674,92 @@ void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 {
 	static CButtonContainer s_aModeButtons[SG_INPUTS_LENGTH];
-	static const char *s_apModeNames[SG_INPUTS_LENGTH] = {
-		"Off", "Fast", "Best", "Saiko", "Delta",
-		"F", "Cloud", "Meow", "Snow", "Next"};
-	constexpr int ModesPerRow = 5;
+	static const char *s_apModeNames[SG_INPUTS_LENGTH] = {"Off", "Input Saguas", "SG1", "SG2", "SG3"};
 
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT, Localize("Mode"));
-	for(int i = 0; i < SG_INPUTS_LENGTH; i += ModesPerRow)
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Mode"));
+	CUIRect Row = SaguasRow(&Card);
+	for(int i = 0; i < SG_INPUTS_LENGTH; i++)
 	{
-		CUIRect Row = SaguasRow(&Card);
-		for(int Col = 0; Col < ModesPerRow; Col++)
+		CUIRect ModeButton;
+		Row.VSplitLeft(Row.w / (SG_INPUTS_LENGTH - i), &ModeButton, &Row);
+		ModeButton.Margin(1.0f, &ModeButton);
+		if(DoButton_TabAccent(&s_aModeButtons[i], s_apModeNames[i], g_Config.m_SgInputs == i, &ModeButton, SegmentCorners(i, SG_INPUTS_LENGTH)))
 		{
-			CUIRect ModeButton;
-			Row.VSplitLeft(Row.w / (ModesPerRow - Col), &ModeButton, &Row);
-			ModeButton.Margin(1.0f, &ModeButton);
-			if(DoButton_TabAccent(&s_aModeButtons[i + Col], s_apModeNames[i + Col], g_Config.m_SgInputs == i + Col, &ModeButton, SegmentCorners(Col, ModesPerRow)))
-			{
-				g_Config.m_SgInputs = i + Col;
-				DefaultModeAmount(i + Col);
-			}
+			g_Config.m_SgInputs = i;
+			DefaultModeAmount(i);
 		}
 	}
 
 	const int Mode = g_Config.m_SgInputs;
 	int *pAmount = ModeAmount(Mode);
 	int *pOthers = ModeOthers(Mode);
+	int *pOthersAmount = ModeOthersAmount(Mode);
+	int *pInterpolation = ModeInterpolation(Mode);
+	int *pAdaptiveJitter = ModeAdaptiveJitter(Mode);
+	int *pCollisionClamp = ModeCollisionClamp(Mode);
 	const char *pNote = Localize("Re-predicting on key press removes the input delay.");
-	if(pAmount == nullptr || pOthers == nullptr)
+	if(pAmount == nullptr)
 	{
 		Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Adjustments"), pNote);
 		SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Choose a mode to adjust the prediction."), 11.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
 		return;
 	}
 
-	const char *pAmountLabel = Localize("Prediction offset (0.01 ticks)");
-	int AmountMax = 500;
-	float Height = SLIDER_HEIGHT + ROW_HEIGHT;
-	if(Mode == SG_INPUTS_FAST)
-	{
-		pAmountLabel = Localize("Prediction offset (ms)");
-		AmountMax = 100;
-	}
-	else if(Mode == SG_INPUTS_BEST)
-	{
-		AmountMax = 1000;
-		Height += 2.0f * SLIDER_HEIGHT + ROW_HEIGHT;
-	}
-	else if(Mode == SG_INPUTS_F)
-	{
-		pAmountLabel = Localize("Prediction offset (0.001 ticks)");
-		AmountMax = 5000;
-	}
-	else if(Mode == SG_INPUTS_MEOW)
-	{
-		pAmountLabel = Localize("Prediction offset (0.000001 ticks)");
-		AmountMax = 5000000;
-	}
-	else if(Mode == SG_INPUTS_SNOW)
-	{
-		Height += ROW_HEIGHT + SLIDER_HEIGHT;
-	}
+	float Height = 2.0f * SLIDER_HEIGHT + 2.0f * ROW_HEIGHT;
+	if(Mode == SG_INPUTS_ACLIENT)
+		Height += SLIDER_HEIGHT;
+	else
+		Height += 2.0f * ROW_HEIGHT;
 
 	Card = SaguasCard(Ui(), TextRender(), &MainView, Height, Localize("Adjustments"), pNote);
-	SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), pAmountLabel, pAmount, 0, AmountMax);
+	SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Prediction offset (0.01 ticks)"), pAmount, 0, 1000);
+	if(Mode == SG_INPUTS_ACLIENT)
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAclientInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgAclientInputLatencyComp, 0, 50, "%");
+	if(pAdaptiveJitter)
+		SaguasToggleRow(Ui(), TextRender(), pAdaptiveJitter, SaguasRow(&Card), Localize("Follow the ping variation"), pAdaptiveJitter);
+	if(pCollisionClamp)
+		SaguasToggleRow(Ui(), TextRender(), pCollisionClamp, SaguasRow(&Card), Localize("Stop the tee at walls"), pCollisionClamp);
+	SaguasSliderRow(Ui(), TextRender(), pOthersAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Offset for other tees (0.01 ticks)"), pOthersAmount, 0, 1000);
 
-	if(Mode == SG_INPUTS_BEST)
+	const CUIRect InterpolationRow = SaguasRow(&Card);
+	CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), InterpolationRow, Localize("Interpolation"), InterpolationRow.w * 0.5f);
+	static CButtonContainer s_aInterpolationButtons[3];
+	static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
+	static const char *s_apAxv3InterpolationNames[3] = {"Monotone", "Cubic", "Smooth"};
+	for(int i = 0; i < 3; i++)
 	{
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgBestInputSmoothing, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Smoothing"), &g_Config.m_SgBestInputSmoothing, 0, 100, "%");
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgBestInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgBestInputLatencyComp, 0, 50, "%");
-
-		const CUIRect Row = SaguasRow(&Card);
-		CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), Row, Localize("Interpolation"), Row.w * 0.5f);
-		static CButtonContainer s_aInterpolationButtons[3];
-		static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
-		for(int i = 0; i < 3; i++)
-		{
-			CUIRect Button;
-			Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
-			Button.Margin(1.0f, &Button);
-			if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(s_apInterpolationNames[i]), g_Config.m_SgBestInputInterpolation == i + 1, &Button, SegmentCorners(i, 3)))
-				g_Config.m_SgBestInputInterpolation = i + 1;
-		}
-	}
-	else if(Mode == SG_INPUTS_SNOW)
-	{
-		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSnowInputHookAmountEnabled, SaguasRow(&Card), Localize("Separate hook amount"), &g_Config.m_SgSnowInputHookAmountEnabled);
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgSnowInputHookAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Hook amount"), &g_Config.m_SgSnowInputHookAmount, 1, 100, "ms", g_Config.m_SgSnowInputHookAmountEnabled != 0);
+		CUIRect Button;
+		Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
+		Button.Margin(1.0f, &Button);
+		const char *pName = Mode == SG_INPUTS_AXV3 ? s_apAxv3InterpolationNames[i] : s_apInterpolationNames[i];
+		if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(pName), *pInterpolation == i + 1, &Button, SegmentCorners(i, 3)))
+			*pInterpolation = i + 1;
 	}
 
 	SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
+
+	const bool FinishName = g_Config.m_SgFinishName != 0;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFinishName, SaguasRow(&Card, 30.0f), Localize("Change name near the finish"), &g_Config.m_SgFinishName, true, Localize("The old name comes back once you are far from the finish again."));
+	if(FinishName)
+	{
+		const CUIRect Row = SaguasRow(&Card);
+		const CUIRect Input = SaguasFieldRow(Ui(), TextRender(), Row, Localize("Name"), Row.w * 0.5f);
+		static CLineInput s_FinishNameInput;
+		s_FinishNameInput.SetBuffer(g_Config.m_SgFinishNameText, sizeof(g_Config.m_SgFinishNameText));
+		s_FinishNameInput.SetEmptyText(Localize("Name"));
+		Ui()->DoEditBox(&s_FinishNameInput, &Input, 12.0f, IGraphics::CORNER_ALL);
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgFinishNameDistance, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Distance"), &g_Config.m_SgFinishNameDistance, 3, 120, Localize(" tiles"));
+	}
+
+	const bool AutoVote = g_Config.m_SgAutoVoteNoMap != 0;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (AutoVote ? SLIDER_HEIGHT : 0.0f), Localize("Votes"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMap, SaguasRow(&Card, 30.0f), Localize("Vote no on map changes during a run"), &g_Config.m_SgAutoVoteNoMap, true, Localize("Votes about players are never answered for you."));
+	if(AutoVote)
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Only after"), &g_Config.m_SgAutoVoteNoMapTime, 10, 1800, "s");
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Gores"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, 30.0f), Localize("Back to your weapon after hammering"), &g_Config.m_SgGores, true, Localize("The hammer becomes a tap: the weapon comes back as soon as the hit lands."));
 }
 
 void CMenus::RenderSettingsSaguasBadge(CUIRect &MainView)

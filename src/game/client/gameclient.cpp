@@ -148,12 +148,15 @@ void CGameClient::OnConsoleInit()
 					      &m_SaguasAccount,
 					      &m_SaguasAlerts,
 					      &m_SaguasBadge,
+					      &m_SaguasFinish,
 					      &m_SaguasFocus,
 					      &m_SaguasKog,
 					      &m_SaguasKogAccount,
 					      &m_SaguasMedia,
 					      &m_SaguasMusic,
+					      &m_SaguasPractice,
 					      &m_SaguasPresence,
+					      &m_SaguasProgress,
 					      &m_SaguasScreen,
 					      &m_SaguasTwitch,
 					      &m_SaguasVoice,
@@ -543,7 +546,10 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 {
 	if(!Dummy)
 	{
-		return m_Controls.SnapInput(pData);
+		const int Size = m_Controls.SnapInput(pData);
+		if(Size != 0)
+			m_SaguasPractice.OnOutgoingInput(pData, Client()->PredGameTick(g_Config.m_ClDummy));
+		return Size;
 	}
 	if(m_aLocalIds[!g_Config.m_ClDummy] < 0)
 	{
@@ -2690,14 +2696,26 @@ void CGameClient::OnPredict()
 	bool Dummy = g_Config.m_ClDummy ^ m_IsDummySwapping;
 
 	// PredictedEvents are only handled in predicted world, so update them here
-	m_GameWorld.m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
-	m_PredictedWorld.CopyWorld(&m_GameWorld);
+	const bool Practice = m_SaguasPractice.IsActive();
+	if(Practice)
+	{
+		// saguas: fast practice. The local world is not reset to the server
+		// state, it just keeps running with your input.
+		m_SaguasPractice.Advance();
+		m_SaguasPractice.World()->m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
+		m_PredictedWorld.CopyWorld(m_SaguasPractice.World());
+	}
+	else
+	{
+		m_GameWorld.m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
+		m_PredictedWorld.CopyWorld(&m_GameWorld);
 
-	// don't predict inactive players, or entities from other teams
-	for(int i = 0; i < MAX_CLIENTS; i++)
-		if(CCharacter *pChar = m_PredictedWorld.GetCharacterById(i))
-			if((!m_Snap.m_aCharacters[i].m_Active && pChar->m_SnapTicks > 10) || IsOtherTeam(i))
-				pChar->Destroy();
+		// don't predict inactive players, or entities from other teams
+		for(int i = 0; i < MAX_CLIENTS; i++)
+			if(CCharacter *pChar = m_PredictedWorld.GetCharacterById(i))
+				if((!m_Snap.m_aCharacters[i].m_Active && pChar->m_SnapTicks > 10) || IsOtherTeam(i))
+					pChar->Destroy();
+	}
 
 	CProjectile *pProjNext = nullptr;
 	for(CProjectile *pProj = (CProjectile *)m_PredictedWorld.FindFirst(CGameWorld::ENTTYPE_PROJECTILE); pProj; pProj = pProjNext)
@@ -2713,7 +2731,7 @@ void CGameClient::OnPredict()
 	if(!pLocalChar)
 		return;
 	CCharacter *pDummyChar = nullptr;
-	if(PredictDummy())
+	if(PredictDummy() && !Practice)
 		pDummyChar = m_PredictedWorld.GetCharacterById(m_aLocalIds[!g_Config.m_ClDummy]);
 
 	int PredictionTick = Client()->GetPredictionTick();
@@ -2752,6 +2770,8 @@ void CGameClient::OnPredict()
 
 		// apply inputs and tick
 		CNetObj_PlayerInput *pInputData = (CNetObj_PlayerInput *)Client()->GetInput(Tick, m_IsDummySwapping);
+		if(Practice)
+			pInputData = (CNetObj_PlayerInput *)m_SaguasPractice.InputForTick(Tick);
 		CNetObj_PlayerInput *pDummyInputData = !pDummyChar ? nullptr : (CNetObj_PlayerInput *)Client()->GetInput(Tick, m_IsDummySwapping ^ 1);
 
 		// saguas: use the live input snapshot for over-run prediction ticks
@@ -2819,6 +2839,9 @@ void CGameClient::OnPredict()
 					continue;
 				m_aClients[i].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
 				m_aClients[i].m_aPredTick[Tick % 200] = Tick;
+				m_aClients[i].m_aPredHookPos[Tick % 200] = pChar->Core()->m_HookPos;
+				m_aClients[i].m_aPredHookState[Tick % 200] = pChar->Core()->m_HookState;
+				m_aClients[i].m_aPredHookedPlayer[Tick % 200] = pChar->Core()->HookedPlayer();
 			}
 
 		// check if we want to trigger effects
@@ -3174,6 +3197,11 @@ void CGameClient::CClientData::Reset()
 	std::fill(std::begin(m_aSmoothLen), std::end(m_aSmoothLen), 0);
 	std::fill(std::begin(m_aPredPos), std::end(m_aPredPos), vec2(0.0f, 0.0f));
 	std::fill(std::begin(m_aPredTick), std::end(m_aPredTick), 0);
+	std::fill(std::begin(m_aPredHookPos), std::end(m_aPredHookPos), vec2(0.0f, 0.0f));
+	std::fill(std::begin(m_aPredHookState), std::end(m_aPredHookState), 0);
+	std::fill(std::begin(m_aPredHookedPlayer), std::end(m_aPredHookedPlayer), -1);
+	m_RenderHookPos = vec2(0.0f, 0.0f);
+	m_RenderHookValid = false;
 	m_SpecCharPresent = false;
 	m_SpecChar = vec2(0.0f, 0.0f);
 
@@ -3699,6 +3727,9 @@ void CGameClient::UpdatePrediction()
 				{
 					m_aClients[i].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
 					m_aClients[i].m_aPredTick[Tick % 200] = Tick;
+					m_aClients[i].m_aPredHookPos[Tick % 200] = pChar->Core()->m_HookPos;
+					m_aClients[i].m_aPredHookState[Tick % 200] = pChar->Core()->m_HookState;
+					m_aClients[i].m_aPredHookedPlayer[Tick % 200] = pChar->Core()->HookedPlayer();
 				}
 		}
 	}
@@ -3719,6 +3750,9 @@ void CGameClient::UpdatePrediction()
 		{
 			m_aClients[i].m_aPredPos[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->m_Pos;
 			m_aClients[i].m_aPredTick[Client()->GameTick(g_Config.m_ClDummy) % 200] = Client()->GameTick(g_Config.m_ClDummy);
+			m_aClients[i].m_aPredHookPos[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->m_HookPos;
+			m_aClients[i].m_aPredHookState[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->m_HookState;
+			m_aClients[i].m_aPredHookedPlayer[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->HookedPlayer();
 		}
 
 	// update the local gameworld with the new snapshot
@@ -3887,6 +3921,7 @@ void CGameClient::UpdateSpectatorCursor()
 void CGameClient::UpdateRenderedCharacters()
 {
 	// saguas: input prediction offset
+	SaguasInputs::UpdateJitter(*this);
 	const int FastInputRegularTick = Client()->PredGameTick(g_Config.m_ClDummy);
 	const int FastInputSelfTicks = SaguasInputs::SelfTickOffset();
 	const int FastInputOthersTicks = SaguasInputs::OthersTickOffset();
@@ -3899,6 +3934,7 @@ void CGameClient::UpdateRenderedCharacters()
 		m_aClients[i].m_RenderPrev = m_Snap.m_aCharacters[i].m_Prev;
 		m_aClients[i].m_IsPredicted = false;
 		m_aClients[i].m_IsPredictedLocal = false;
+		m_aClients[i].m_RenderHookValid = false;
 		vec2 UnpredPos = mix(
 			vec2(m_Snap.m_aCharacters[i].m_Prev.m_X, m_Snap.m_aCharacters[i].m_Prev.m_Y),
 			vec2(m_Snap.m_aCharacters[i].m_Cur.m_X, m_Snap.m_aCharacters[i].m_Cur.m_Y),
@@ -3908,7 +3944,9 @@ void CGameClient::UpdateRenderedCharacters()
 		CCharacter *pChar = m_PredictedWorld.GetCharacterById(i);
 		const bool IsDummy = PredictDummy() && i == m_aLocalIds[!g_Config.m_ClDummy];
 		bool AntiPingPlayer = AntiPingPlayers() == 1 || (AntiPingPlayers() >= 2 && (IsDummy || (pChar && pChar->IsInterfering())));
-		if(Predict() && (i == m_Snap.m_LocalClientId || (AntiPingPlayer && !IsOtherTeam(i))) && pChar)
+		// saguas: in fast practice every tee comes from the local world
+		const bool PracticeTee = m_SaguasPractice.IsActive();
+		if((PracticeTee || (Predict() && (i == m_Snap.m_LocalClientId || (AntiPingPlayer && !IsOtherTeam(i))))) && pChar)
 		{
 			m_aClients[i].m_Predicted.Write(&m_aClients[i].m_RenderCur);
 			m_aClients[i].m_PrevPredicted.Write(&m_aClients[i].m_RenderPrev);
@@ -3919,13 +3957,14 @@ void CGameClient::UpdateRenderedCharacters()
 				vec2(m_aClients[i].m_RenderPrev.m_X, m_aClients[i].m_RenderPrev.m_Y),
 				vec2(m_aClients[i].m_RenderCur.m_X, m_aClients[i].m_RenderCur.m_Y),
 				m_aClients[i].m_IsPredicted ? Client()->PredIntraGameTick(g_Config.m_ClDummy) : Client()->IntraGameTick(g_Config.m_ClDummy));
+			const vec2 RegularPos = Pos;
 
 			// saguas: render the tee ahead of the regular prediction tick
 			const bool FastInputLocal = IsFastInputLocalClient(i);
 			const bool FastInputApply = (FastInputLocal || FastInputOthersTicks > 0) && !m_Snap.m_SpecInfo.m_Active;
 			if(FastInputApply)
 			{
-				const float FastOffset = FastInputLocal ? SaguasInputs::LocalOffsetTicks(*this) : SaguasInputs::BaseAmount();
+				const float FastOffset = FastInputLocal ? SaguasInputs::LocalOffsetTicks(*this) : SaguasInputs::OthersAmount();
 				if(FastOffset > 0.0f)
 				{
 					int PredTick = FastInputRegularTick;
@@ -3938,12 +3977,59 @@ void CGameClient::UpdateRenderedCharacters()
 						m_aClients[i].m_aPredTick[PrevIndex] == PredTick - 1 &&
 						m_aClients[i].m_aPredTick[Index] == PredTick)
 					{
-						const bool BestInterpolation = g_Config.m_SgInputs == SG_INPUTS_BEST;
-						Pos = SaguasInputs::BestInterpolate(
-							m_aClients[i].m_aPredPos[PrevIndex],
-							m_aClients[i].m_aPredPos[Index],
-							PredIntra,
-							BestInterpolation);
+						if(SaguasInputs::MonotoneInterpolation())
+						{
+							const int BeforeIndex = (PredTick - 2 + 200) % 200;
+							const int AfterIndex = (PredTick + 1) % 200;
+							const bool HasBefore = m_aClients[i].m_aPredTick[BeforeIndex] == PredTick - 2;
+							const bool HasAfter = m_aClients[i].m_aPredTick[AfterIndex] == PredTick + 1;
+							Pos = SaguasInputs::InterpolateMonotone(
+								m_aClients[i].m_aPredPos[HasBefore ? BeforeIndex : PrevIndex],
+								m_aClients[i].m_aPredPos[PrevIndex],
+								m_aClients[i].m_aPredPos[Index],
+								m_aClients[i].m_aPredPos[HasAfter ? AfterIndex : Index],
+								PredIntra);
+						}
+						else
+						{
+							const bool Interpolation = SaguasInputs::InterpolationMode() > 0;
+							Pos = SaguasInputs::Interpolate(
+								m_aClients[i].m_aPredPos[PrevIndex],
+								m_aClients[i].m_aPredPos[Index],
+								PredIntra,
+								Interpolation);
+						}
+
+						// saguas: keep the offset from pushing the tee into a wall
+						if(SaguasInputs::CollisionClamp())
+						{
+							vec2 Hit;
+							if(SaguasInputs::AxisClamp())
+							{
+								const vec2 StepX = vec2(Pos.x, RegularPos.y);
+								if(Collision()->IntersectLine(RegularPos, StepX, &Hit, nullptr))
+									Pos.x = Hit.x;
+								const vec2 FromX = vec2(Pos.x, RegularPos.y);
+								if(Collision()->IntersectLine(FromX, vec2(Pos.x, Pos.y), &Hit, nullptr))
+									Pos.y = Hit.y;
+							}
+							else if(Collision()->IntersectLine(RegularPos, Pos, &Hit, nullptr))
+							{
+								Pos = Hit;
+							}
+						}
+
+						// saguas: move the hook to the same tick as the tee, so it
+						// does not stay behind and look like a second hook
+						m_aClients[i].m_RenderHookPos = mix(
+							m_aClients[i].m_aPredHookPos[PrevIndex],
+							m_aClients[i].m_aPredHookPos[Index],
+							PredIntra);
+						m_aClients[i].m_RenderHookValid = true;
+						m_aClients[i].m_RenderCur.m_HookState = m_aClients[i].m_aPredHookState[Index];
+						m_aClients[i].m_RenderPrev.m_HookState = m_aClients[i].m_aPredHookState[PrevIndex];
+						m_aClients[i].m_RenderCur.m_HookedPlayer = m_aClients[i].m_aPredHookedPlayer[Index];
+						m_aClients[i].m_RenderPrev.m_HookedPlayer = m_aClients[i].m_aPredHookedPlayer[PrevIndex];
 					}
 				}
 			}
@@ -4113,7 +4199,7 @@ vec2 CGameClient::GetSmoothPos(int ClientId)
 	// saguas: input prediction offset
 	const bool FastInputLocal = IsFastInputLocalClient(ClientId);
 	const bool FastInputApply = (FastInputLocal || SaguasInputs::OthersEnabled()) && !m_Snap.m_SpecInfo.m_Active;
-	const float FastOffset = FastInputLocal ? SaguasInputs::LocalOffsetTicks(*this) : SaguasInputs::BaseAmount();
+	const float FastOffset = FastInputLocal ? SaguasInputs::LocalOffsetTicks(*this) : SaguasInputs::OthersAmount();
 	const int FastMaxTick = Client()->PredGameTick(g_Config.m_ClDummy) + (FastInputLocal ? SaguasInputs::SelfTickOffset() : SaguasInputs::OthersTickOffset());
 
 	int64_t Now = time_get();

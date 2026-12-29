@@ -422,6 +422,6 @@ void CEffects::OnRender()
 	UpdateClock(m_Add50hz, m_LastUpdate50hz, 50);
 	UpdateClock(m_Add100hz, m_LastUpdate100hz, 100);
 
-	if(m_Add50hz)
+	if(m_Add50hz && g_Config.m_SgPerformance == 0)
 		GameClient()->m_Flow.Update();
 }

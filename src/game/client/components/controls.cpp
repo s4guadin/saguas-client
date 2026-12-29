@@ -439,6 +439,32 @@ void CControls::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	// saguas: gores mode. The hammer stays a quick tap: as soon as the server
+	// says the swing happened, the weapon you were playing with comes back.
+	if(g_Config.m_SgGores != 0 && GameClient()->m_Snap.m_pLocalCharacter != nullptr && !GameClient()->m_Snap.m_SpecInfo.m_Active)
+	{
+		const int Dummy = g_Config.m_ClDummy;
+		const int Weapon = GameClient()->m_Snap.m_pLocalCharacter->m_Weapon;
+		const int AttackTick = GameClient()->m_Snap.m_pLocalCharacter->m_AttackTick;
+		if(Weapon != WEAPON_HAMMER && Weapon != WEAPON_NINJA)
+		{
+			m_aGoresWeapon[Dummy] = Weapon;
+			m_aGoresAttackTick[Dummy] = AttackTick;
+		}
+		else if(Weapon == WEAPON_HAMMER && m_aGoresWeapon[Dummy] > WEAPON_HAMMER)
+		{
+			if(AttackTick != m_aGoresAttackTick[Dummy])
+			{
+				m_aGoresAttackTick[Dummy] = AttackTick;
+				m_aInputData[Dummy].m_WantedWeapon = m_aGoresWeapon[Dummy] + 1;
+			}
+		}
+		else
+		{
+			m_aGoresAttackTick[Dummy] = AttackTick;
+		}
+	}
+
 	if(g_Config.m_ClAutoswitchWeaponsOutOfAmmo && !GameClient()->m_GameInfo.m_UnlimitedAmmo && GameClient()->m_Snap.m_pLocalCharacter)
 	{
 		// Keep track of ammo count, we know weapon ammo only when we switch to that weapon, this is tracked on server and protocol does not track that

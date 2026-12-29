@@ -522,6 +522,8 @@ void CPlayers::RenderHook(
 
 	if(in_range(pPlayerChar->m_HookedPlayer, MAX_CLIENTS - 1))
 		HookPos = GameClient()->m_aClients[pPlayerChar->m_HookedPlayer].m_RenderPos;
+	else if(in_range(ClientId, MAX_CLIENTS - 1) && GameClient()->m_aClients[ClientId].m_RenderHookValid)
+		HookPos = GameClient()->m_aClients[ClientId].m_RenderHookPos;
 	else
 		HookPos = mix(vec2(Prev.m_HookX, Prev.m_HookY), vec2(Player.m_HookX, Player.m_HookY), Intra);
 

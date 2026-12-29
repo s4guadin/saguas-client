@@ -1505,6 +1505,10 @@ void CChat::SendChat(int Team, const char *pLine)
 	if(*str_utf8_skip_whitespaces(pLine) == '\0')
 		return;
 
+	// saguas: practice commands run in the local world and stop here
+	if(GameClient()->m_SaguasPractice.OnChatCommand(pLine))
+		return;
+
 	m_LastChatSend = time();
 
 	if(GameClient()->Client()->IsSixup())

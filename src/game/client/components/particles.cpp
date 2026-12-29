@@ -46,6 +46,11 @@ void CParticles::Add(int Group, CParticle *pPart, float TimePassed)
 		return;
 	}
 
+	// saguas: performance mode. Explosions and hammer hits can be kept, since
+	// they say where a shot landed. The ones already alive die on their own.
+	if(g_Config.m_SgPerformance != 0 && (Group != GROUP_EXPLOSIONS || g_Config.m_SgPerformanceKeepExplosions == 0))
+		return;
+
 	if(m_FirstFree == -1)
 		return;
 

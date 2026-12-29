@@ -18,6 +18,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/client/components/menus_style.h>
 #include <game/client/animstate.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/gameclient.h>
@@ -505,6 +506,104 @@ void CHud::RenderScoreHud()
 			}
 		}
 	}
+}
+
+// saguas: says that you are playing a local copy of the world.
+void CHud::RenderSaguasPractice()
+{
+	if(!GameClient()->m_SaguasPractice.IsActive())
+		return;
+
+	const char *pText = Localize("Fast practice - the server does not see this");
+	const float FontSize = 10.0f;
+	const float Width = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
+	TextRender()->TextColor(0.45f, 0.85f, 1.0f, 1.0f);
+	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - Width / 2.0f, 12.0f, FontSize, pText, -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+}
+
+// saguas: how far you are on the map, with a mark at the best of the session.
+void CHud::RenderSaguasProgress()
+{
+	const CSaguasProgress &Progress = GameClient()->m_SaguasProgress;
+	if(!Progress.Visible())
+		return;
+
+	const CSaguasProgress::SBest Best = Progress.Best();
+	const float FontSize = 6.0f;
+	const float BarWidth = 90.0f;
+	const float BarHeight = 3.0f;
+	const float X = (m_Width - BarWidth) / 2.0f;
+	const float Y = 16.0f;
+
+	Graphics()->DrawRect(X, Y, BarWidth, BarHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f), IGraphics::CORNER_ALL, BarHeight / 2.0f);
+	const float Filled = BarWidth * Progress.Progress();
+	if(Filled > 0.5f)
+		Graphics()->DrawRect(X, Y, std::max(Filled, BarHeight), BarHeight, MenuStyle::Success, IGraphics::CORNER_ALL, BarHeight / 2.0f);
+	if(Best.m_Progress > 0.0f)
+		Graphics()->DrawRect(X + (BarWidth - 1.0f) * Best.m_Progress, Y - 1.5f, 1.0f, BarHeight + 3.0f, MenuStyle::Link, IGraphics::CORNER_NONE, 0.0f);
+
+	// Rounded down: 100% only at the finish line.
+	char aBuf[64];
+	str_format(aBuf, sizeof(aBuf), "%d%%", (int)(Progress.Progress() * 100.0f));
+	const float TextY = Y + (BarHeight - FontSize) / 2.0f - 0.5f;
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	TextRender()->Text(X - 4.0f - TextRender()->TextWidth(FontSize, aBuf), TextY, FontSize, aBuf);
+
+	if(Best.m_TimeMs >= 0)
+	{
+		char aTime[32];
+		str_time(Best.m_TimeMs / 10, ETimeFormat::HOURS_CENTISECS, aTime, sizeof(aTime));
+		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Best"), aTime);
+	}
+	else if(Best.m_Progress >= 0.01f)
+	{
+		str_format(aBuf, sizeof(aBuf), "%s: %d%%", Localize("Best"), (int)(Best.m_Progress * 100.0f));
+	}
+	else
+	{
+		aBuf[0] = '\0';
+	}
+	TextRender()->TextColor(MenuStyle::Link);
+	TextRender()->Text(X + BarWidth + 4.0f, TextY, FontSize, aBuf);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+}
+
+// saguas: tells you that everybody else in your team is frozen.
+void CHud::RenderSaguasLastAlive()
+{
+	if(g_Config.m_SgLastAlive == 0)
+		return;
+
+	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+	if(LocalId < 0 || LocalId >= MAX_CLIENTS || GameClient()->m_Snap.m_SpecInfo.m_Active || GameClient()->m_Snap.m_pLocalCharacter == nullptr)
+		return;
+	const CGameClient::CClientData &Local = GameClient()->m_aClients[LocalId];
+	if(Local.m_Predicted.m_FreezeEnd != 0 || Local.m_Predicted.m_LiveFrozen)
+		return;
+
+	const int Team = GameClient()->m_Teams.Team(LocalId);
+	int Mates = 0;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		if(i == LocalId || !GameClient()->m_aClients[i].m_Active || GameClient()->m_aClients[i].m_Team == TEAM_SPECTATORS)
+			continue;
+		if(!GameClient()->m_Snap.m_aCharacters[i].m_Active || GameClient()->m_Teams.Team(i) != Team)
+			continue;
+		if(GameClient()->m_aClients[i].m_FreezeEnd == 0 && !GameClient()->m_aClients[i].m_LiveFrozen)
+			return; // somebody else is still alive
+		Mates++;
+	}
+	if(Mates == 0)
+		return;
+
+	char aBuf[64];
+	str_format(aBuf, sizeof(aBuf), Localize("Last alive - %d frozen"), Mates);
+	const float FontSize = 12.0f;
+	const float Width = TextRender()->TextWidth(FontSize, aBuf, -1, -1.0f);
+	TextRender()->TextColor(1.0f, 0.68f, 0.22f, 1.0f);
+	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - Width / 2.0f, 66.0f, FontSize, aBuf, -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
 void CHud::RenderWarmupTimer()
@@ -1806,6 +1905,9 @@ void CHud::OnRender()
 			RenderScoreHud();
 		RenderDummyActions();
 		RenderWarmupTimer();
+		RenderSaguasLastAlive();
+		RenderSaguasPractice();
+		RenderSaguasProgress();
 		RenderTextInfo();
 		RenderLocalTime((m_Width / 7) * 3);
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK)

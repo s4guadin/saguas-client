@@ -141,6 +141,33 @@ void CVoting::AddvoteOption(const char *pDescription, const char *pCommand)
 	Client()->Rcon(aBuf);
 }
 
+// saguas: a map change in the middle of a long run throws the run away, so
+// the client votes no for you. Votes about a player are never touched.
+void CVoting::SaguasAutoVote()
+{
+	if(g_Config.m_SgAutoVoteNoMap == 0 || m_Closetime == 0 || m_Voted != 0)
+		return;
+	if(GameClient()->m_Snap.m_SpecInfo.m_Active || Client()->RconAuthed())
+		return;
+
+	static const char *s_apPlayerVotes[] = {"Kick '", "Ban '", "Mute '", "Pause '", "Move '", "Spectate '"};
+	for(const char *pPrefix : s_apPlayerVotes)
+	{
+		if(str_startswith(m_aDescription, pPrefix) != nullptr)
+			return;
+	}
+
+	const int Seconds = GameClient()->CurrentRaceTime();
+	if(Seconds < g_Config.m_SgAutoVoteNoMapTime)
+		return;
+
+	Vote(-1);
+
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), Localize("Voted no: you are %d:%02d into the run"), Seconds / 60, Seconds % 60);
+	GameClient()->Echo(aBuf);
+}
+
 void CVoting::Vote(int v)
 {
 	CNetMsg_Cl_Vote Msg = {v};
@@ -270,6 +297,8 @@ void CVoting::OnMessage(int MsgType, void *pRawMsg)
 				Client()->Notify("DDNet Vote", aBuf);
 				GameClient()->m_Sounds.Play(CSounds::CHN_GUI, SOUND_CHAT_HIGHLIGHT, 1.0f);
 			}
+
+			SaguasAutoVote();
 		}
 	}
 	else if(MsgType == NETMSGTYPE_SV_VOTESTATUS)

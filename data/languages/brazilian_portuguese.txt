@@ -3683,3 +3683,216 @@ Turn on the game sound to listen
 Listening to
 == Ouvindo
 
+Offset for other tees (0.01 ticks)
+== Deslocamento dos outros tees (0,01 ticks)
+
+Follow the ping variation
+== Acompanhar a variação do ping
+
+Stop the tee at walls
+== Parar o tee nas paredes
+
+Monotone
+== Monótona
+
+Nobody is listening yet
+== Ninguém está ouvindo ainda
+
+Last alive - %d frozen
+== Último vivo - %d congelados
+
+Warn on screen when you are the last one alive
+== Avisar na tela quando você for o último vivo
+
+Shows up when everybody else in your team is frozen.
+== Aparece quando todo o resto do seu time está congelado.
+
+Performance
+== Desempenho
+
+Turn off particles and effects
+== Desligar partículas e efeitos
+
+Smoke, blood, sparks, skid marks and damage numbers stop being drawn.
+== Fumaça, sangue, faíscas, marcas de derrapagem e números de dano deixam de ser desenhados.
+
+Keep explosions
+== Manter as explosões
+
+They show where a shot landed.
+== Elas mostram onde o tiro acertou.
+
+High graphics detail
+== Detalhes gráficos altos
+
+Fast practice - the server does not see this
+== Treino rápido - o servidor não vê isto
+
+Fast practice off
+== Treino rápido desligado
+
+Fast practice on. Nothing here reaches the server.
+== Treino rápido ligado. Nada daqui chega ao servidor.
+
+Connect to a server before using fast practice
+== Entre em um servidor antes de usar o treino rápido
+
+Your tee has to be alive and playing to start fast practice
+== Seu tee precisa estar vivo e jogando para começar o treino rápido
+
+Waiting for the next snapshot; try fast practice again in a moment
+== Esperando o próximo snapshot; tente o treino rápido de novo em um instante
+
+Could not copy your tee; try fast practice again in a moment
+== Não consegui copiar seu tee; tente o treino rápido de novo em um instante
+
+Fast practice stopped: your tee is gone from the local world
+== Treino rápido parado: seu tee sumiu do mundo local
+
+Frozen
+== Congelado
+
+Unfrozen
+== Descongelado
+
+All weapons
+== Todas as armas
+
+Ninja
+== Ninja
+
+No ninja
+== Sem ninja
+
+Jetpack on
+== Jetpack ligado
+
+Jetpack off
+== Jetpack desligado
+
+Endless jump on
+== Pulo infinito ligado
+
+Endless jump off
+== Pulo infinito desligado
+
+Invincible on
+== Invencível ligado
+
+Invincible off
+== Invencível desligado
+
+Solo on
+== Solo ligado
+
+Solo off
+== Solo desligado
+
+Moved to the cursor
+== Movido para o cursor
+
+Practice commands: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc
+== Comandos de treino: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc
+
+Fast practice
+== Treino rápido
+
+Play a local copy of the world without touching your run.
+== Jogue uma cópia local do mundo sem mexer no seu run.
+
+Local world
+== Mundo local
+
+Nothing you do in practice reaches the server, and your tee stays where it was.
+== Nada do que você faz no treino chega ao servidor, e seu tee fica onde estava.
+
+Bring the other tees along
+== Trazer os outros tees junto
+
+They stand where they were and you can hook and hammer them.
+== Eles ficam parados onde estavam e você pode dar gancho e martelo neles.
+
+Practice is on
+== O treino está ligado
+
+Practice is off
+== O treino está desligado
+
+How to use
+== Como usar
+
+Console (F1): sg_practice turns it on and off.
+== Console (F1): sg_practice liga e desliga.
+
+For a key: bind f9 "sg_practice"
+== Para uma tecla: bind f9 "sg_practice"
+
+In the chat, /practice lists the training commands.
+== No chat, /practice lista os comandos de treino.
+
+Local world rebuilt from the server
+== Mundo local refeito a partir do servidor
+
+Practice commands: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc /rebuild
+== Comandos de treino: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc /rebuild
+
+Fast practice on with %d tees in the local world
+== Treino rápido ligado com %d tees no mundo local
+
+Local world rebuilt with %d tees
+== Mundo local refeito com %d tees
+
+Gores
+== Gores
+
+Back to your weapon after hammering
+== Voltar para a arma depois do martelo
+
+The hammer becomes a tap: the weapon comes back as soon as the hit lands.
+== O martelo vira um toque: a arma volta assim que a martelada acontece.
+
+Votes
+== Votações
+
+Vote no on map changes during a run
+== Votar não em troca de mapa durante um run
+
+Votes about players are never answered for you.
+== Votações sobre jogadores nunca são respondidas por você.
+
+Only after
+== Só depois de
+
+Voted no: you are %d:%02d into the run
+== Votei não: você está com %d:%02d de run
+
+Finish line
+== Linha de chegada
+
+Change name near the finish
+== Trocar de nome perto da chegada
+
+The old name comes back once you are far from the finish again.
+== O nome antigo volta assim que você se afasta da chegada.
+
+Distance
+== Distância
+
+ tiles
+==  blocos
+
+Near the finish: name changed to %s
+== Perto da chegada: nome trocado para %s
+
+Away from the finish: name back to %s
+== Longe da chegada: nome de volta para %s
+
+Map progress
+== Progresso do mapa
+
+Show how far you are from the finish
+== Mostrar quanto falta para a chegada
+
+The mark on the bar is your best of this session.
+== A marca na barra é o seu melhor desta sessão.
+

@@ -36,6 +36,9 @@ public:
 
 	int64_t m_LastSendTime;
 	CNetObj_PlayerInput m_aInputData[NUM_DUMMIES];
+	// saguas: gores mode. The weapon to go back to, and the hit already seen.
+	int m_aGoresWeapon[NUM_DUMMIES] = {-1, -1};
+	int m_aGoresAttackTick[NUM_DUMMIES] = {-1, -1};
 	CNetObj_PlayerInput m_aLastData[NUM_DUMMIES];
 	CNetObj_PlayerInput m_aFastInput[NUM_DUMMIES];
 	int m_aInputDirectionLeft[NUM_DUMMIES];

@@ -2,6 +2,8 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "damageind.h"
 
+#include <engine/shared/config.h>
+
 #include <base/color.h>
 
 #include <engine/demo.h>
@@ -19,7 +21,7 @@ CDamageInd::CDamageInd()
 
 void CDamageInd::Create(vec2 Pos, vec2 Dir, float Alpha)
 {
-	if(m_NumItems >= MAX_ITEMS)
+	if(m_NumItems >= MAX_ITEMS || g_Config.m_SgPerformance != 0)
 		return;
 
 	CItem *pItem = &m_aItems[m_NumItems];

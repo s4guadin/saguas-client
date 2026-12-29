@@ -54,6 +54,8 @@ public:
 	bool IsSharing() const { return m_Sharing.load(std::memory_order_relaxed); }
 	EShareState ShareState() const { return (EShareState)m_ShareState.load(std::memory_order_relaxed); }
 	int NumListeners() const { return m_NumListeners.load(std::memory_order_relaxed); }
+	// Names of the people listening to you, as far as they are known.
+	const std::vector<std::string> &ListenerNames() const { return m_vListenerNames; }
 
 	// An empty id stops listening.
 	void Listen(const std::string &Id);
@@ -73,6 +75,7 @@ private:
 	void StopThreads();
 	void NetworkMain();
 	void RunSession(CSaguasMqtt &Mqtt);
+	void PublishListenerIds();
 	void HandleMessage(const std::string &Topic, const char *pData, size_t Size);
 	void HandleAudio(const char *pData, size_t Size);
 	void ResetPlayback();
@@ -94,6 +97,7 @@ private:
 
 	// Main thread only.
 	std::vector<SPerson> m_vPeople;
+	std::vector<std::string> m_vListenerNames;
 	std::string m_ListenIdMain;
 	int64_t m_NextPeopleUpdate = 0;
 
@@ -103,6 +107,7 @@ private:
 	std::string m_ListenId;
 	std::unordered_map<std::string, SEntry> m_Entries;
 	std::vector<std::string> m_vOutgoing; // encoded audio from the capture thread
+	std::vector<std::string> m_vListenerIds; // written by the network thread
 
 	// Network thread only.
 	std::unordered_map<std::string, int64_t> m_Listeners;

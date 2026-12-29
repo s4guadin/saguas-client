@@ -64,13 +64,16 @@
 #include "components/saguas_translate.h"
 #include "components/saguas_alerts.h"
 #include "components/saguas_badge.h"
+#include "components/saguas_finish.h"
 #include "components/saguas_focus.h"
 #include "components/saguas_inputs.h"
 #include "components/saguas_kog.h"
 #include "components/saguas_mapstats.h"
 #include "components/saguas_media.h"
 #include "components/saguas_music.h"
+#include "components/saguas_practice.h"
 #include "components/saguas_presence.h"
+#include "components/saguas_progress.h"
 #include "components/saguas_screen.h"
 #include "components/saguas_twitch.h"
 #include "components/saguas_voice.h"
@@ -199,13 +202,16 @@ public:
 	CSaguasTranslate m_SaguasTranslate;
 	CSaguasAlerts m_SaguasAlerts;
 	CSaguasBadge m_SaguasBadge;
+	CSaguasFinish m_SaguasFinish;
 	CSaguasFocus m_SaguasFocus;
 	CSaguasKog m_SaguasKog;
 	CSaguasKog m_SaguasKogAccount{false}; // profile of the logged in player
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
 	CSaguasMusic m_SaguasMusic;
+	CSaguasPractice m_SaguasPractice;
 	CSaguasPresence m_SaguasPresence;
+	CSaguasProgress m_SaguasProgress;
 	CSaguasScreen m_SaguasScreen;
 	CSaguasTwitch m_SaguasTwitch;
 	CSaguasVoice m_SaguasVoice;
@@ -558,6 +564,13 @@ public:
 		int64_t m_aSmoothLen[2];
 		vec2 m_aPredPos[200];
 		int m_aPredTick[200];
+		// saguas: the hook of the same predicted ticks, so the rendered hook can
+		// follow the tee instead of staying a tick behind it
+		vec2 m_aPredHookPos[200];
+		int m_aPredHookState[200];
+		int m_aPredHookedPlayer[200];
+		vec2 m_RenderHookPos;
+		bool m_RenderHookValid;
 		bool m_SpecCharPresent;
 		vec2 m_SpecChar;
 

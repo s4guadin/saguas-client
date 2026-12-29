@@ -1809,9 +1809,35 @@ void CSaguasMedia::RenderPeople(const CUIRect &Island, float Alpha, float Scale,
 		break;
 	case CSaguasMusic::EShareState::READY:
 	case CSaguasMusic::EShareState::SENDING:
-		str_format(aBuf, sizeof(aBuf), "%s: %d", Localize("Listening to your music"), Music.NumListeners());
-		pStatus = aBuf;
-		StatusColor = MenuStyle::Success;
+		{
+			const std::vector<std::string> &vNames = Music.ListenerNames();
+			const int Num = Music.NumListeners();
+			if(Num <= 0)
+			{
+				pStatus = Localize("Nobody is listening yet");
+				StatusColor = MenuStyle::TextMuted;
+				break;
+			}
+			// Three names fit on the line; the rest become a count.
+			const int Shown = std::min((int)vNames.size(), 3);
+			char aNames[160] = "";
+			for(int n = 0; n < Shown; n++)
+			{
+				if(aNames[0] != '\0')
+					str_append(aNames, ", ");
+				str_append(aNames, vNames[n].c_str());
+			}
+			const int Rest = Num - Shown;
+			if(Rest > 0)
+			{
+				char aRest[32];
+				str_format(aRest, sizeof(aRest), aNames[0] == '\0' ? "%d" : " +%d", Rest);
+				str_append(aNames, aRest);
+			}
+			str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Listening to your music"), aNames);
+			pStatus = aBuf;
+			StatusColor = MenuStyle::Success;
+		}
 		break;
 	case CSaguasMusic::EShareState::OFF:
 		if(pListening != nullptr && g_Config.m_SndEnable == 0)

@@ -141,6 +141,7 @@ void CSaguasMusic::OnUpdate()
 void CSaguasMusic::UpdatePeople()
 {
 	m_vPeople.clear();
+	m_vListenerNames.clear();
 	bool ListeningFound = false;
 	{
 		std::lock_guard<std::mutex> Lock(m_Mutex);
@@ -156,7 +157,16 @@ void CSaguasMusic::UpdatePeople()
 			ListeningFound |= It->first == m_ListenIdMain && It->second.m_Person.m_Sharing;
 			++It;
 		}
+		for(const std::string &Id : m_vListenerIds)
+		{
+			const auto It = m_Entries.find(Id);
+			if(It != m_Entries.end() && It->second.m_Person.m_aName[0] != '\0')
+				m_vListenerNames.emplace_back(It->second.m_Person.m_aName);
+		}
 	}
+	std::sort(m_vListenerNames.begin(), m_vListenerNames.end(), [](const std::string &a, const std::string &b) {
+		return str_comp_nocase(a.c_str(), b.c_str()) < 0;
+	});
 	std::sort(m_vPeople.begin(), m_vPeople.end(), [](const SPerson &a, const SPerson &b) {
 		if(a.m_Sharing != b.m_Sharing)
 			return a.m_Sharing;
@@ -282,6 +292,7 @@ void CSaguasMusic::RunSession(CSaguasMqtt &Mqtt)
 			for(auto It = m_Listeners.begin(); It != m_Listeners.end();)
 				It = Now - It->second > Freq * PERSON_TIMEOUT_SECONDS ? m_Listeners.erase(It) : std::next(It);
 			m_NumListeners.store((int)m_Listeners.size());
+			PublishListenerIds();
 		}
 
 		std::string ListenId;
@@ -324,8 +335,19 @@ void CSaguasMusic::RunSession(CSaguasMqtt &Mqtt)
 	m_ActiveListenId.clear();
 	m_Listeners.clear();
 	m_NumListeners.store(0);
+	PublishListenerIds();
 	std::lock_guard<std::mutex> Lock(m_Mutex);
 	m_Entries.clear();
+}
+
+void CSaguasMusic::PublishListenerIds()
+{
+	std::vector<std::string> vIds;
+	vIds.reserve(m_Listeners.size());
+	for(const auto &[Id, LastSeen] : m_Listeners)
+		vIds.push_back(Id);
+	std::lock_guard<std::mutex> Lock(m_Mutex);
+	m_vListenerIds = std::move(vIds);
 }
 
 void CSaguasMusic::HandleMessage(const std::string &Topic, const char *pData, size_t Size)
@@ -348,6 +370,7 @@ void CSaguasMusic::HandleMessage(const std::string &Topic, const char *pData, si
 		else if(m_Listeners.size() < MAX_PEOPLE || m_Listeners.contains(Id))
 			m_Listeners[Id] = time_get();
 		m_NumListeners.store((int)m_Listeners.size());
+		PublishListenerIds();
 		return;
 	}
 	if(Topic.compare(0, TOPIC_STATE.size(), TOPIC_STATE) != 0 || Size > 2048)
