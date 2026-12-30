@@ -90,8 +90,6 @@ private:
 	int64_t m_LastFrameNs = 0;
 
 	bool m_CursorTaken = false;
-	bool m_PrevRelativeMouse = false;
-	int m_PrevCursorVisible = 1;
 
 	bool m_Seeking = false;
 	double m_SeekPreview = 0.0;

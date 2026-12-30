@@ -7,7 +7,9 @@
 #include <base/str.h>
 
 #include <engine/font_icons.h>
+#include <engine/graphics.h>
 #include <engine/image.h>
+#include <engine/kernel.h>
 #include <engine/shared/config.h>
 #include <engine/storage.h>
 #include <engine/textrender.h>
@@ -19,8 +21,6 @@
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
-
-#include <SDL.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1141,7 +1141,6 @@ void CSaguasMedia::OnShutdown()
 
 void CSaguasMedia::OnReset()
 {
-	RestoreCursor();
 	m_Transition = 0.0f;
 	m_TransitionSpeed = 0.0f;
 	m_Seeking = false;
@@ -1151,6 +1150,11 @@ void CSaguasMedia::OnReset()
 void CSaguasMedia::UpdateCursor()
 {
 #if defined(CONF_FAMILY_WINDOWS)
+	// The window gives the mouse back while it is in the background and takes it
+	// again by itself, so the mouse mode must not be touched before it is active.
+	if(!Kernel()->RequestInterface<IEngineGraphics>()->WindowActive())
+		return;
+
 	const bool InGame = Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK;
 	const bool ChatActive = InGame && g_Config.m_SgMediaPlayer != 0 && !GameClient()->m_SaguasFocus.HideMedia() && GameClient()->m_Chat.IsActive();
 	const bool WantCursor = ChatActive &&
@@ -1162,8 +1166,6 @@ void CSaguasMedia::UpdateCursor()
 	{
 		if(!m_CursorTaken)
 		{
-			m_PrevRelativeMouse = SDL_GetRelativeMouseMode() == SDL_TRUE;
-			m_PrevCursorVisible = SDL_ShowCursor(SDL_ENABLE);
 			Input()->MouseModeAbsolute();
 			m_CursorTaken = true;
 		}
@@ -1187,17 +1189,10 @@ void CSaguasMedia::RestoreCursor()
 	if(!m_CursorTaken)
 		return;
 
-	const bool MenuLike = GameClient()->m_Menus.IsActive() ||
-			      GameClient()->m_GameConsole.IsActive() ||
-			      GameClient()->m_Scoreboard.IsActive();
-	if(!MenuLike)
-	{
-		if(m_PrevRelativeMouse)
-			Input()->MouseModeRelative();
-		else if(SDL_GetRelativeMouseMode() == SDL_TRUE)
-			Input()->MouseModeAbsolute();
-		SDL_ShowCursor(m_PrevCursorVisible ? SDL_ENABLE : SDL_DISABLE);
-	}
+	// Everything but the console uses the relative mode, menus and scoreboard too.
+	// The console sets its own mode and goes back to the relative one when it closes.
+	if(!GameClient()->m_GameConsole.IsActive())
+		Input()->MouseModeRelative();
 	m_CursorTaken = false;
 }
 
