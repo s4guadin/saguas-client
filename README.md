@@ -1,6 +1,13 @@
 # Saguas Client
 
-Cliente DDNet personalizado com identidade própria, aba Saguas (input, selo, Twitch, KoG, proporção de tela), Discord Rich Presence e loja Teedata integrada. Detalhes em [SAGUAS.md](SAGUAS.md).
+Cliente DDNet personalizado, em português, com identidade própria.
+
+- **Jogo:** previsão de input, AntiPing melhorado, opções para Gores e treino rápido.
+- **Aparência:** progresso do mapa, proporção de tela (5:4, 4:3, 16:10, 16:9, 21:9), modo foco e selo.
+- **Comunidade:** chat de voz, música compartilhada, tradução do chat, alertas e Twitch.
+- **Perfil:** conquistas com Discord, estatísticas KoG e recordes por mapa.
+
+Lista completa e instruções de build em [SAGUAS.md](SAGUAS.md). O texto abaixo da linha é o original do DDNet.
 
 Base: DDNet 20.2.1 (`176fc2f`). Licença GPLv3.
 
