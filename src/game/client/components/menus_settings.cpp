@@ -1,11 +1,13 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
+#include "menus_style.h"
 
 #include <base/dbg.h>
 #include <base/math.h>
 #include <base/str.h>
 
+#include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
 
@@ -37,9 +39,6 @@ void CMenus::RenderSettings(CUIRect MainView)
 		MainView.HSplitBottom(10.0f, &MainView, nullptr);
 	}
 
-	TabBar.HSplitTop(50.0f, &Button, &TabBar);
-	Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BR, 10.0f);
-
 	const char *apTabs[SETTINGS_LENGTH] = {
 		Localize("Language"),
 		Localize("General"),
@@ -53,14 +52,33 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("Saguas"),
 		Localize("Assets"),
 		Localize("Credits")};
+	// saguas: list with icons in the look of the Saguas settings. Same order as apTabs.
+	static const char *const s_apIcons[SETTINGS_LENGTH] = {"\uF1AB", FontIcon::GEAR, FontIcon::USER, "\uF118", "\uF53F", FontIcon::KEYBOARD, "\uF390", "\uF028", FontIcon::FLAG_CHECKERED, FontIcon::STAR, FontIcon::IMAGE, FontIcon::HEART};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
-
+	constexpr float TabHeight = 28.0f, TabSpacing = 3.0f, TabMargin = 6.0f;
+	TabBar.HSplitTop(10.0f, nullptr, &TabBar);
+	TabBar.VSplitLeft(8.0f, nullptr, &TabBar);
+	TabBar.HSplitTop(2.0f * TabMargin + (float)SETTINGS_LENGTH * (TabHeight + TabSpacing) - TabSpacing, &TabBar, nullptr);
+	TabBar.Draw(ms_ColorTabbarActive, IGraphics::CORNER_ALL, 10.0f);
+	TabBar.Margin(TabMargin, &TabBar);
 	for(int i = 0; i < SETTINGS_LENGTH; i++)
 	{
-		TabBar.HSplitTop(10.0f, nullptr, &TabBar);
-		TabBar.HSplitTop(26.0f, &Button, &TabBar);
-		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i]))
+		TabBar.HSplitTop(TabHeight, &Button, &TabBar);
+		TabBar.HSplitTop(TabSpacing, nullptr, &TabBar);
+		if(Ui()->DoButtonLogic(&s_aTabButtons[i], 0, &Button, BUTTONFLAG_LEFT))
 			g_Config.m_UiSettingsPage = i;
+		const bool Selected = g_Config.m_UiSettingsPage == i;
+		const bool Hovered = Ui()->HotItem() == &s_aTabButtons[i];
+		if(Selected || Hovered)
+			Button.Draw(Selected ? MenuStyle::Accent : MenuStyle::TabHover, IGraphics::CORNER_ALL, 7.0f);
+		const ColorRGBA Color = Selected || Hovered ? TextRender()->DefaultTextColor() : MenuStyle::TextSecondary;
+		CUIRect Icon, Label;
+		Button.VSplitLeft(26.0f, &Icon, &Label);
+		Label.VSplitRight(4.0f, &Label, nullptr);
+		MenuStyle::Icon(Ui(), TextRender(), Icon, s_apIcons[i], 11.0f, Color);
+		TextRender()->TextColor(Color);
+		Ui()->DoLabel(&Label, apTabs[i], 12.5f, TEXTALIGN_ML);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 
 	if(g_Config.m_UiSettingsPage == SETTINGS_LANGUAGE)

@@ -1,5 +1,5 @@
 /* Saguas MAP STATS interface: map list, search, details and history.
- * Rendered inside the existing Saguas settings tab, never as a new tab. */
+ * Page "Maps" of the Saguas settings. */
 
 #include "menus.h"
 #include "menus_style.h"
@@ -59,29 +59,7 @@ void CMenus::RenderSettingsMapStats(CUIRect MainView)
 		Stats.RefreshSummaries();
 	const bool Detail = m_MapStatsSelectedMapId >= 0;
 
-	CUIRect Header, BackButton, TitleArea, PlayerArea;
-	MainView.HSplitTop(26.0f, &Header, &MainView);
-	const float BackWidth = Detail ? 132.0f : 86.0f;
-	Header.VSplitLeft(BackWidth, &BackButton, &Header);
-	Header.VSplitLeft(8.0f, nullptr, &Header);
-	Header.VSplitLeft(Header.w - 250.0f, &TitleArea, &PlayerArea);
-	static CButtonContainer s_BackButton;
-	if(DoButton_Menu(&s_BackButton, Detail ? Localize("Back to maps") : Localize("Back"), 0, &BackButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.5f, MenuStyle::SurfaceElevated))
-	{
-		if(Detail)
-		{
-			m_MapStatsSelectedMapId = -1;
-			m_MapStatsHistoryPage = 0;
-			m_MapStatsListPage = 0;
-		}
-		else
-		{
-			m_MapStatsOpen = false;
-		}
-		return;
-	}
-
-	const char *pTitle = "MAP STATS";
+	const char *pTitle = "";
 	const SMapStatsSummary *pSelected = nullptr;
 	if(Detail)
 	{
@@ -100,17 +78,30 @@ void CMenus::RenderSettingsMapStats(CUIRect MainView)
 			pTitle = pSelected->m_aMap;
 		}
 	}
-	Ui()->DoLabel(&TitleArea, pTitle, 18.0f, TEXTALIGN_ML);
-
+	if(Detail)
 	{
+		CUIRect Header, BackButton, TitleArea, PlayerArea;
+		MainView.HSplitTop(26.0f, &Header, &MainView);
+		MainView.HSplitTop(6.0f, nullptr, &MainView);
+		Header.VSplitLeft(132.0f, &BackButton, &Header);
+		Header.VSplitLeft(8.0f, nullptr, &Header);
+		Header.VSplitRight(170.0f, &TitleArea, &PlayerArea);
+		static CButtonContainer s_BackButton;
+		if(DoButton_Menu(&s_BackButton, Localize("Back to maps"), 0, &BackButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.5f, MenuStyle::SurfaceElevated))
+		{
+			m_MapStatsSelectedMapId = -1;
+			m_MapStatsHistoryPage = 0;
+			m_MapStatsListPage = 0;
+			return;
+		}
+		Ui()->DoLabel(&TitleArea, pTitle, 18.0f, TEXTALIGN_ML);
+
 		char aPlayer[96];
 		str_utf8_truncate(aPlayer, sizeof(aPlayer), Stats.PlayerNameForUi(), 28);
 		TextRender()->TextColor(MenuStyle::TextMuted);
 		Ui()->DoLabel(&PlayerArea, aPlayer, 10.0f, TEXTALIGN_MR);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
-
-	MainView.HSplitTop(6.0f, nullptr, &MainView);
 
 	if(!Stats.IsDbReady())
 	{
@@ -127,15 +118,6 @@ void CMenus::RenderSettingsMapStats(CUIRect MainView)
 			TextRender()->TextColor(TextRender()->DefaultTextColor());
 		}
 		return;
-	}
-
-	if(!Stats.IsEnabled())
-	{
-		CUIRect DisabledLabel;
-		MainView.HSplitTop(14.0f, &DisabledLabel, &MainView);
-		TextRender()->TextColor(MenuStyle::TextMuted);
-		Ui()->DoLabel(&DisabledLabel, Localize("Recording is disabled in the Saguas tab. Existing data is preserved."), 10.0f, TEXTALIGN_ML);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 
 	if(!Detail)

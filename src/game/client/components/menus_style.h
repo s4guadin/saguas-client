@@ -10,14 +10,14 @@
 
 namespace MenuStyle
 {
-	// Brazil palette: blue #002776, green #009C3B, yellow #FFDF00, white #FFFFFF.
-	inline const ColorRGBA Panel(0.0f, 0.035f, 0.145f, 0.92f);
-	inline const ColorRGBA Surface(0.0f, 0.055f, 0.21f, 0.95f);
-	inline const ColorRGBA SurfaceElevated(0.0f, 0.09f, 0.30f, 0.96f);
-	inline const ColorRGBA Border(0.0f, 0.36f, 0.15f, 0.85f);
+	// Brazil palette: green #009C3B for what is on, yellow #FFDF00 for marks, white text, on a calm dark blue.
+	inline const ColorRGBA Panel(0.015f, 0.05f, 0.09f, 0.92f);
+	inline const ColorRGBA Surface(0.03f, 0.085f, 0.14f, 0.95f);
+	inline const ColorRGBA SurfaceElevated(0.08f, 0.165f, 0.25f, 0.96f);
+	inline const ColorRGBA Border(0.14f, 0.25f, 0.35f, 0.60f);
 	inline const ColorRGBA Accent(0.0f, 0.612f, 0.231f, 0.95f);
-	inline const ColorRGBA TabInactive(0.0f, 0.045f, 0.18f, 0.90f);
-	inline const ColorRGBA TabHover(0.0f, 0.11f, 0.36f, 0.95f);
+	inline const ColorRGBA TabInactive(0.06f, 0.13f, 0.20f, 0.90f);
+	inline const ColorRGBA TabHover(0.10f, 0.21f, 0.31f, 0.95f);
 	inline const ColorRGBA RowAlt(1.0f, 1.0f, 1.0f, 0.035f);
 	inline const ColorRGBA TextSecondary(0.82f, 0.89f, 0.98f, 1.0f);
 	inline const ColorRGBA TextMuted(0.55f, 0.66f, 0.84f, 1.0f);
@@ -50,6 +50,18 @@ namespace MenuStyle
 		pTextRender->TextColor(TextMuted);
 		pUi->DoLabel(&Label, pText, 10.0f, TEXTALIGN_ML);
 		pTextRender->TextColor(pTextRender->DefaultTextColor());
+	}
+
+	// Draws an icon of the icon font in the middle of the rect.
+	inline void Icon(CUi *pUi, ITextRender *pTextRender, const CUIRect &Rect, const char *pIcon, float Size, const ColorRGBA &Color)
+	{
+		pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
+		pTextRender->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+		pTextRender->TextColor(Color);
+		pUi->DoLabel(&Rect, pIcon, Size, TEXTALIGN_MC);
+		pTextRender->TextColor(pTextRender->DefaultTextColor());
+		pTextRender->SetRenderFlags(0);
+		pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
 	}
 
 	inline void PanelBorder(const CUIRect &Rect, ColorRGBA Fill, float Rounding = 6.0f)

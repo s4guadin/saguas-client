@@ -1,9 +1,10 @@
-/* Saguas settings tab: input prediction, client badge, Twitch, KoG stats, screen, alerts, focus mode, voice chat, credits, Discord login and achievements. */
+/* Saguas settings: a row of categories, the pages of the category below it, and cards with the settings. */
 
 #include "menus.h"
 #include "menus_style.h"
 
 #include <base/str.h>
+#include <base/time.h>
 
 #include <engine/graphics.h>
 #include <engine/font_icons.h>
@@ -116,12 +117,14 @@ namespace
 	constexpr const char *ICON_LANGUAGE = "\uF1AB";
 
 	// Shared layout of all Saguas settings pages.
-	constexpr float CARD_PADDING = 8.0f;
-	constexpr float CARD_TITLE_HEIGHT = 20.0f;
-	constexpr float CARD_SPACING = 8.0f;
-	constexpr float ROW_HEIGHT = 24.0f;
-	constexpr float SLIDER_HEIGHT = 34.0f;
-	constexpr float COLUMN_SPACING = 24.0f;
+	constexpr float CARD_PADDING = 10.0f;
+	constexpr float CARD_ROUNDING = 9.0f;
+	constexpr float CARD_TITLE_HEIGHT = 24.0f;
+	constexpr float CARD_SPACING = 10.0f;
+	constexpr float ROW_HEIGHT = 26.0f;
+	constexpr float TALL_ROW_HEIGHT = 34.0f; // with a description below the label
+	constexpr float SLIDER_HEIGHT = 36.0f;
+	constexpr float NOTE_HEIGHT = 26.0f;
 
 	void SaguasLabel(CUi *pUi, ITextRender *pTextRender, const CUIRect &Rect, const char *pText, float Size, int Align, const ColorRGBA &Color)
 	{
@@ -130,41 +133,68 @@ namespace
 		pTextRender->TextColor(pTextRender->DefaultTextColor());
 	}
 
-	void SaguasIcon(CUi *pUi, ITextRender *pTextRender, const CUIRect &Rect, const char *pIcon, float Size, const ColorRGBA &Color)
+	// Cuts a card for ContentHeight units of rows from the top of pView and returns its content area.
+	CUIRect SaguasCard(CUi *pUi, ITextRender *pTextRender, CUIRect *pView, float ContentHeight, const char *pTitle = nullptr)
 	{
-		pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
-		pTextRender->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
-		SaguasLabel(pUi, pTextRender, Rect, pIcon, Size, TEXTALIGN_MC, Color);
-		pTextRender->SetRenderFlags(0);
-		pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
-	}
-
-	// Cuts a titled card for ContentHeight units of rows from the top of pView and returns its content area.
-	CUIRect SaguasCard(CUi *pUi, ITextRender *pTextRender, CUIRect *pView, float ContentHeight, const char *pTitle, const char *pNote = nullptr)
-	{
-		CUIRect Card, Title;
-		pView->HSplitTop(2.0f * CARD_PADDING + CARD_TITLE_HEIGHT + ContentHeight, &Card, pView);
+		CUIRect Card, Title, Mark;
+		pView->HSplitTop(2.0f * CARD_PADDING + (pTitle != nullptr ? CARD_TITLE_HEIGHT : 0.0f) + ContentHeight, &Card, pView);
 		pView->HSplitTop(CARD_SPACING, nullptr, pView);
-		MenuStyle::PanelBorder(Card, MenuStyle::Surface);
-		Card.VMargin(12.0f, &Card);
+		MenuStyle::PanelBorder(Card, MenuStyle::Surface, CARD_ROUNDING);
+		Card.VMargin(14.0f, &Card);
 		Card.HMargin(CARD_PADDING, &Card);
-		Card.HSplitTop(CARD_TITLE_HEIGHT, &Title, &Card);
-		Title.h -= 4.0f;
-		if(pNote != nullptr)
+		if(pTitle != nullptr)
 		{
-			CUIRect Note;
-			Title.VSplitLeft(Title.w * 0.35f, &Title, &Note);
-			SaguasLabel(pUi, pTextRender, Note, pNote, 9.5f, TEXTALIGN_MR, MenuStyle::TextMuted);
+			Card.HSplitTop(CARD_TITLE_HEIGHT, &Title, &Card);
+			Title.h -= 6.0f;
+			Title.VSplitLeft(3.0f, &Mark, &Title);
+			Title.VSplitLeft(7.0f, nullptr, &Title);
+			Mark.HMargin(2.0f, &Mark);
+			Mark.Draw(MenuStyle::Link, IGraphics::CORNER_ALL, 1.5f);
+			SaguasLabel(pUi, pTextRender, Title, pTitle, 13.0f, TEXTALIGN_ML, pTextRender->DefaultTextColor());
 		}
-		SaguasLabel(pUi, pTextRender, Title, pTitle, 11.0f, TEXTALIGN_ML, MenuStyle::Link);
 		return Card;
 	}
+
+	// Cards side by side, or below each other when there is no room for two columns.
+	class CSaguasColumns
+	{
+		CUIRect *m_pView;
+		CUIRect m_Left;
+		CUIRect m_Right;
+		bool m_Two;
+
+	public:
+		explicit CSaguasColumns(CUIRect *pView) :
+			m_pView(pView), m_Two(pView->w >= 640.0f)
+		{
+			pView->VSplitMid(&m_Left, &m_Right, CARD_SPACING);
+		}
+		CUIRect *Left() { return m_Two ? &m_Left : m_pView; }
+		CUIRect *Right() { return m_Two ? &m_Right : m_pView; }
+		// Continues the view below the longer column.
+		void End()
+		{
+			if(m_Two)
+				m_pView->HSplitTop(std::max(m_Left.y, m_Right.y) - m_pView->y, nullptr, m_pView);
+		}
+	};
 
 	CUIRect SaguasRow(CUIRect *pCard, float Height = ROW_HEIGHT)
 	{
 		CUIRect Row;
 		pCard->HSplitTop(Height, &Row, pCard);
 		return Row;
+	}
+
+	// Small explanation at the end of a card. Wraps to two lines.
+	void SaguasNote(CUi *pUi, ITextRender *pTextRender, CUIRect *pCard, const char *pText, const ColorRGBA &Color = MenuStyle::TextMuted)
+	{
+		const CUIRect Row = SaguasRow(pCard, NOTE_HEIGHT);
+		SLabelProperties Props;
+		Props.m_MaxWidth = Row.w;
+		pTextRender->TextColor(Color);
+		pUi->DoLabel(&Row, pText, 9.5f, TEXTALIGN_ML, Props);
+		pTextRender->TextColor(pTextRender->DefaultTextColor());
 	}
 
 	void SaguasToggleRow(CUi *pUi, ITextRender *pTextRender, const void *pId, const CUIRect &Row, const char *pLabel, int *pValue, bool Enabled = true, const char *pDescription = nullptr)
@@ -190,8 +220,9 @@ namespace
 		if(pDescription != nullptr)
 		{
 			CUIRect Description;
-			Label.HSplitMid(&Label, &Description);
-			SaguasLabel(pUi, pTextRender, Description, pDescription, 9.0f, TEXTALIGN_ML, MenuStyle::TextMuted);
+			Label.HMargin(3.0f, &Label);
+			Label.HSplitTop(15.0f, &Label, &Description);
+			SaguasLabel(pUi, pTextRender, Description, pDescription, 9.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
 		}
 		const ColorRGBA LabelColor = !Enabled ? MenuStyle::TextMuted : (On ? pTextRender->DefaultTextColor() : MenuStyle::TextSecondary);
 		SaguasLabel(pUi, pTextRender, Label, pLabel, 11.5f, TEXTALIGN_ML, LabelColor);
@@ -365,7 +396,7 @@ namespace
 void CMenus::RenderSettingsSaguas(CUIRect MainView)
 {
 	// Values of sg_settings_tab. They are saved in the config, so they do not
-	// follow the order of the pages in the sidebar.
+	// follow the order of the pages on the screen.
 	enum
 	{
 		TAB_INPUTS = 0,
@@ -380,151 +411,147 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		TAB_ACHIEVEMENTS,
 		TAB_TRANSLATE,
 		TAB_PRACTICE,
+		TAB_ANTIPING,
+		TAB_GORES,
+		TAB_HUD,
+		TAB_MUSIC,
+		TAB_MAPSTATS,
 		NUM_TABS,
 	};
-
-	CUIRect HeaderRow, HeaderLeft, HeaderRight;
-	MainView.HSplitTop(40.0f, &HeaderRow, &MainView);
-	MainView.HSplitTop(8.0f, nullptr, &MainView);
-	HeaderRow.VSplitRight(std::clamp(HeaderRow.w * 0.58f, 280.0f, 460.0f), &HeaderLeft, &HeaderRight);
-	HeaderLeft.VSplitRight(8.0f, &HeaderLeft, nullptr);
-
-	{
-		CUIRect TitleLabel, SubtitleLabel;
-		HeaderLeft.HSplitTop(24.0f, &TitleLabel, &HeaderLeft);
-		Ui()->DoLabel(&TitleLabel, "Saguas", 20.0f, TEXTALIGN_ML);
-		HeaderLeft.HSplitTop(15.0f, &SubtitleLabel, nullptr);
-		SaguasLabel(Ui(), TextRender(), SubtitleLabel, Localize("Client settings"), 10.0f, TEXTALIGN_ML, MenuStyle::TextSecondary);
-	}
-
-	{
-		MenuStyle::PanelBorder(HeaderRight, MenuStyle::Surface);
-		CUIRect OpenButton;
-		HeaderRight.VMargin(12.0f, &HeaderRight);
-		HeaderRight.HMargin(4.0f, &HeaderRight);
-		HeaderRight.VSplitRight(76.0f, &HeaderRight, &OpenButton);
-		HeaderRight.VSplitRight(14.0f, &HeaderRight, nullptr);
-		OpenButton.HMargin(5.0f, &OpenButton);
-		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapStats, HeaderRight, Localize("Map statistics"), &g_Config.m_SgMapStats, true, Localize("Records your times, records and statistics on each map."));
-
-		static CButtonContainer s_MapStatsButton;
-		if(DoButton_Menu(&s_MapStatsButton, Localize("Open"), 0, &OpenButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.3f, MenuStyle::Accent))
-		{
-			m_MapStatsOpen = true;
-			m_MapStatsSelectedMapId = -1;
-			m_MapStatsListPage = 0;
-			m_MapStatsHistoryPage = 0;
-			GameClient()->m_SaguasMapStats.RefreshSummaries();
-		}
-	}
-
-	if(m_MapStatsOpen)
-	{
-		MenuStyle::PanelBorder(MainView, MenuStyle::Panel);
-		MainView.Margin(18.0f, &MainView);
-		RenderSettingsMapStats(MainView);
-		return;
-	}
-
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab >= NUM_TABS)
-		g_Config.m_SgSettingsTab = TAB_INPUTS;
 
 	struct SPage
 	{
 		const char *m_pIcon;
 		const char *m_pName;
-		const char *m_pTitle;
 		const char *m_pDescription;
 		void (CMenus::*m_pfnRender)(CUIRect &MainView);
 	};
 	// Indexed by the tab values above.
 	const SPage aPages[NUM_TABS] = {
-		{ICON_GAMEPAD, Localize("Inputs"), Localize("Input prediction"), Localize("Higher values feel more responsive."), &CMenus::RenderSettingsSaguasInputs},
-		{FontIcon::STAR, Localize("Badge"), Localize("Client badge"), Localize("Badge shown for players using this client."), &CMenus::RenderSettingsSaguasBadge},
-		{FontIcon::VIDEO, "Twitch", "Twitch", Localize("Notifications from your channel's chat."), &CMenus::RenderSettingsSaguasTwitch},
-		{ICON_TROPHY, "KoG", "KoG", Localize("Player statistics and latest finishes."), &CMenus::RenderSettingsSaguasKog},
-		{ICON_DISPLAY, Localize("Screen"), Localize("Screen ratio"), Localize("Applies to the game. HUD and menus stay normal."), &CMenus::RenderSettingsSaguasScreen},
-		{ICON_BELL, Localize("Alerts"), Localize("Background Alerts"), Localize("Notifications when the game is in the background."), &CMenus::RenderSettingsSaguasAlerts},
-		{FontIcon::EYE, Localize("Focus"), Localize("Focus Mode"), Localize("Hide distractions while playing."), &CMenus::RenderSettingsSaguasFocus},
-		{ICON_MICROPHONE, Localize("Voice"), Localize("Voice chat"), Localize("Talk with other SAGUAS Client users."), &CMenus::RenderSettingsSaguasVoice},
-		{FontIcon::HEART, Localize("Credits"), Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
-		{ICON_MEDAL, Localize("Achievements"), Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
-		{ICON_LANGUAGE, Localize("Translation"), Localize("Chat translation"), Localize("Read and write the chat in other languages."), &CMenus::RenderSettingsSaguasTranslate},
-		{FontIcon::ARROWS_ROTATE, Localize("Practice"), Localize("Fast practice"), Localize("Play a local copy of the world without touching your run."), &CMenus::RenderSettingsSaguasPractice},
+		{ICON_GAMEPAD, Localize("Inputs"), Localize("Input prediction. Higher values feel more responsive."), &CMenus::RenderSettingsSaguasInputs},
+		{FontIcon::STAR, Localize("Badge"), Localize("Badge shown for players using this client."), &CMenus::RenderSettingsSaguasBadge},
+		{FontIcon::VIDEO, "Twitch", Localize("Notifications from your channel's chat."), &CMenus::RenderSettingsSaguasTwitch},
+		{ICON_TROPHY, "KoG", Localize("Player statistics and latest finishes."), &CMenus::RenderSettingsSaguasKog},
+		{ICON_DISPLAY, Localize("Screen"), Localize("Screen ratio and performance. HUD and menus stay normal."), &CMenus::RenderSettingsSaguasScreen},
+		{ICON_BELL, Localize("Alerts"), Localize("Notifications when the game is in the background."), &CMenus::RenderSettingsSaguasAlerts},
+		{FontIcon::EYE_SLASH, Localize("Focus"), Localize("Hide distractions while playing."), &CMenus::RenderSettingsSaguasFocus},
+		{ICON_MICROPHONE, Localize("Voice"), Localize("Talk with other SAGUAS Client users."), &CMenus::RenderSettingsSaguasVoice},
+		{FontIcon::HEART, Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
+		{ICON_MEDAL, Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
+		{ICON_LANGUAGE, Localize("Translation"), Localize("Read and write the chat in other languages."), &CMenus::RenderSettingsSaguasTranslate},
+		{FontIcon::ARROWS_ROTATE, Localize("Practice"), Localize("Play a local copy of the world without touching your run."), &CMenus::RenderSettingsSaguasPractice},
+		{FontIcon::NETWORK_WIRED, "AntiPing", Localize("How the other tees are shown despite your ping."), &CMenus::RenderSettingsSaguasAntiPing},
+		{FontIcon::FLAG_CHECKERED, "Gores", Localize("Help during a run: hammer, votes and finish line."), &CMenus::RenderSettingsSaguasGores},
+		{FontIcon::LAYER_GROUP, "HUD", Localize("Information drawn on the screen while you play."), &CMenus::RenderSettingsSaguasHud},
+		{FontIcon::MUSIC, Localize("Music"), Localize("Player on the screen and music shared with others."), &CMenus::RenderSettingsSaguasMusic},
+		{FontIcon::MAP, Localize("Maps"), Localize("Your times, records and statistics on each map."), &CMenus::RenderSettingsSaguasMapStats},
+	};
+	const struct
+	{
+		const char *m_pIcon;
+		const char *m_pName;
+		std::vector<int> m_vTabs;
+	} aCategories[] = {
+		{ICON_GAMEPAD, Localize("Game"), {TAB_INPUTS, TAB_ANTIPING, TAB_GORES, TAB_PRACTICE}},
+		{ICON_DISPLAY, Localize("Appearance"), {TAB_HUD, TAB_SCREEN, TAB_FOCUS, TAB_BADGE}},
+		{FontIcon::COMMENT, Localize("Community"), {TAB_VOICE, TAB_MUSIC, TAB_TRANSLATE, TAB_ALERTS, TAB_TWITCH}},
+		{FontIcon::USER, Localize("Profile"), {TAB_ACHIEVEMENTS, TAB_KOG, TAB_MAPSTATS, TAB_CREDITS}},
+	};
+	constexpr int NumCategories = std::size(aCategories);
+
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab >= NUM_TABS)
+		g_Config.m_SgSettingsTab = TAB_INPUTS;
+	const auto CategoryOf = [&](int Tab) {
+		for(int i = 0; i < NumCategories; i++)
+			if(std::find(aCategories[i].m_vTabs.begin(), aCategories[i].m_vTabs.end(), Tab) != aCategories[i].m_vTabs.end())
+				return i;
+		return 0;
 	};
 
-	// Sidebar
-	CUIRect Sidebar, Content, Button;
-	MainView.VSplitLeft(std::clamp(MainView.w * 0.18f, 116.0f, 156.0f), &Sidebar, &Content);
-	Content.VSplitLeft(8.0f, nullptr, &Content);
-	MenuStyle::PanelBorder(Sidebar, MenuStyle::Panel);
-	Sidebar.Margin(8.0f, &Sidebar);
+	// Categories. Each one opens the page that was used last in it.
+	CUIRect Row, Button;
+	static int s_aLastTab[NumCategories] = {TAB_INPUTS, TAB_HUD, TAB_VOICE, TAB_ACHIEVEMENTS};
+	static CButtonContainer s_aCategoryButtons[NumCategories];
+	int Category = CategoryOf(g_Config.m_SgSettingsTab);
+	MainView.HSplitTop(34.0f, &Row, &MainView);
+	MenuStyle::PanelBorder(Row, MenuStyle::Panel, 9.0f);
+	Row.Margin(3.0f, &Row);
+	for(int i = 0; i < NumCategories; i++)
+	{
+		Row.VSplitLeft(Row.w / (NumCategories - i), &Button, &Row);
+		Button.VMargin(1.0f, &Button);
+		if(Ui()->DoButtonLogic(&s_aCategoryButtons[i], 0, &Button, BUTTONFLAG_LEFT) && i != Category)
+		{
+			g_Config.m_SgSettingsTab = s_aLastTab[i];
+			Category = i;
+		}
+		const bool Selected = i == Category;
+		const bool Hovered = Ui()->HotItem() == &s_aCategoryButtons[i];
+		if(Selected || Hovered)
+			Button.Draw(Selected ? MenuStyle::Accent : MenuStyle::TabHover, IGraphics::CORNER_ALL, 7.0f);
+		const ColorRGBA Color = Selected || Hovered ? TextRender()->DefaultTextColor() : MenuStyle::TextSecondary;
+		constexpr float IconWidth = 22.0f;
+		CUIRect Icon, Label;
+		const float LabelWidth = std::min(TextRender()->TextWidth(13.5f, aCategories[i].m_pName) + 2.0f, Button.w - IconWidth);
+		Button.VMargin((Button.w - IconWidth - LabelWidth) / 2.0f, &Button);
+		Button.VSplitLeft(IconWidth, &Icon, &Label);
+		Icon.w -= 6.0f;
+		MenuStyle::Icon(Ui(), TextRender(), Icon, aCategories[i].m_pIcon, 12.0f, Color);
+		SaguasLabel(Ui(), TextRender(), Label, aCategories[i].m_pName, 13.5f, TEXTALIGN_ML, Color);
+	}
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
 
+	// Pages of the category
 	static CButtonContainer s_aTabButtons[NUM_TABS];
-	const auto DoSidebarButton = [&](int Tab, const CUIRect &Rect) {
-		if(Ui()->DoButtonLogic(&s_aTabButtons[Tab], 0, &Rect, BUTTONFLAG_LEFT))
+	MainView.HSplitTop(28.0f, &Row, &MainView);
+	CUIRect Line = Row;
+	Line.y += Line.h - 1.0f;
+	Line.h = 1.0f;
+	Line.Draw(MenuStyle::Border, IGraphics::CORNER_NONE, 0.0f);
+	for(const int Tab : aCategories[Category].m_vTabs)
+	{
+		constexpr float IconWidth = 20.0f;
+		const float Width = std::min(TextRender()->TextWidth(12.5f, aPages[Tab].m_pName) + IconWidth + 26.0f, MainView.w / aCategories[Category].m_vTabs.size());
+		Row.VSplitLeft(Width, &Button, &Row);
+		if(Ui()->DoButtonLogic(&s_aTabButtons[Tab], 0, &Button, BUTTONFLAG_LEFT))
 			g_Config.m_SgSettingsTab = Tab;
 		const bool Selected = g_Config.m_SgSettingsTab == Tab;
 		const bool Hovered = Ui()->HotItem() == &s_aTabButtons[Tab];
-		if(Selected || Hovered)
-			Rect.Draw(Selected ? MenuStyle::Accent : MenuStyle::TabHover, IGraphics::CORNER_ALL, 5.0f);
-
-		const ColorRGBA Color = Selected || Hovered ? TextRender()->DefaultTextColor() : MenuStyle::TextSecondary;
-		CUIRect Icon, Label;
-		Rect.VSplitLeft(30.0f, &Icon, &Label);
-		SaguasIcon(Ui(), TextRender(), Icon, aPages[Tab].m_pIcon, 11.0f, Color);
-		SaguasLabel(Ui(), TextRender(), Label, aPages[Tab].m_pName, 12.5f, TEXTALIGN_ML, Color);
-	};
-
-	// Three group labels and gaps, eleven buttons with spacing.
-	const float SidebarButtonHeight = std::clamp((Sidebar.h - 3.0f * (18.0f + 8.0f)) / (float)NUM_TABS - 2.0f, 14.0f, 28.0f);
-	Sidebar.HSplitBottom(SidebarButtonHeight, &Sidebar, &Button);
-	DoSidebarButton(TAB_CREDITS, Button);
-
-	const struct
-	{
-		const char *m_pName;
-		std::vector<int> m_vTabs;
-	} aGroups[] = {
-		{Localize("Game"), {TAB_INPUTS, TAB_PRACTICE, TAB_FOCUS, TAB_ALERTS}},
-		{Localize("Appearance"), {TAB_BADGE, TAB_SCREEN}},
-		{Localize("Community"), {TAB_VOICE, TAB_TRANSLATE, TAB_TWITCH, TAB_KOG, TAB_ACHIEVEMENTS}},
-	};
-	for(const auto &Group : aGroups)
-	{
-		CUIRect GroupLabel;
-		Sidebar.HSplitTop(18.0f, &GroupLabel, &Sidebar);
-		GroupLabel.VSplitLeft(8.0f, nullptr, &GroupLabel);
-		SaguasLabel(Ui(), TextRender(), GroupLabel, Group.m_pName, 10.0f, TEXTALIGN_ML, MenuStyle::TextMuted);
-		for(const int Tab : Group.m_vTabs)
+		if(Selected)
 		{
-			Sidebar.HSplitTop(SidebarButtonHeight, &Button, &Sidebar);
-			Sidebar.HSplitTop(2.0f, nullptr, &Sidebar);
-			DoSidebarButton(Tab, Button);
+			CUIRect Underline = Button;
+			Underline.y += Underline.h - 2.0f;
+			Underline.h = 2.0f;
+			Underline.VMargin(8.0f, &Underline);
+			Underline.Draw(MenuStyle::Link, IGraphics::CORNER_ALL, 1.0f);
 		}
-		Sidebar.HSplitTop(8.0f, nullptr, &Sidebar);
+		else if(Hovered)
+		{
+			CUIRect Highlight;
+			Button.Margin(vec2(2.0f, 3.0f), &Highlight);
+			Highlight.Draw(MenuStyle::TabHover, IGraphics::CORNER_ALL, 6.0f);
+		}
+		CUIRect Icon, Label;
+		Button.VMargin(12.0f, &Button);
+		Button.VSplitLeft(IconWidth, &Icon, &Label);
+		Icon.w -= 6.0f;
+		const ColorRGBA Color = Selected || Hovered ? TextRender()->DefaultTextColor() : MenuStyle::TextMuted;
+		MenuStyle::Icon(Ui(), TextRender(), Icon, aPages[Tab].m_pIcon, 10.5f, Selected ? MenuStyle::Link : Color);
+		SaguasLabel(Ui(), TextRender(), Label, aPages[Tab].m_pName, 12.5f, TEXTALIGN_ML, Color);
 	}
-
-	// Page
-	MenuStyle::PanelBorder(Content, MenuStyle::Panel);
-	Content.Margin(14.0f, &Content);
+	s_aLastTab[Category] = g_Config.m_SgSettingsTab;
 
 	const SPage &Page = aPages[g_Config.m_SgSettingsTab];
-	CUIRect PageHeader, PageIcon, PageTitle, PageDescription;
-	Content.HSplitTop(34.0f, &PageHeader, &Content);
-	Content.HSplitTop(8.0f, nullptr, &Content);
-	PageHeader.VSplitLeft(PageHeader.h, &PageIcon, &PageHeader);
-	PageHeader.VSplitLeft(10.0f, nullptr, &PageHeader);
-	PageIcon.Draw(MenuStyle::Accent, IGraphics::CORNER_ALL, 6.0f);
-	SaguasIcon(Ui(), TextRender(), PageIcon, Page.m_pIcon, 15.0f, TextRender()->DefaultTextColor());
-	PageHeader.HSplitTop(20.0f, &PageTitle, &PageDescription);
-	Ui()->DoLabel(&PageTitle, Page.m_pTitle, 16.0f, TEXTALIGN_ML);
-	SaguasLabel(Ui(), TextRender(), PageDescription, Page.m_pDescription, 10.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	MainView.HSplitTop(16.0f, &Row, &MainView);
+	MainView.HSplitTop(6.0f, nullptr, &MainView);
+	Row.VMargin(12.0f, &Row);
+	SaguasLabel(Ui(), TextRender(), Row, Page.m_pDescription, 10.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
 
-	if(g_Config.m_SgSettingsTab == TAB_KOG)
+	if(g_Config.m_SgSettingsTab == TAB_KOG || g_Config.m_SgSettingsTab == TAB_MAPSTATS)
 	{
-		// Fills the page and scrolls its own lists.
-		(this->*Page.m_pfnRender)(Content);
+		// These fill the page and scroll their own lists.
+		(this->*Page.m_pfnRender)(MainView);
 		return;
 	}
 
@@ -538,12 +565,33 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 	CScrollRegionParams ScrollParams;
 	ScrollParams.m_ScrollUnit = 60.0f;
 	ScrollParams.m_ScrollbarMargin = 2.0f;
-	s_PageScroll.Begin(&Content, &ScrollParams);
-	CUIRect UsedRect = Content;
-	(this->*Page.m_pfnRender)(Content);
-	UsedRect.h = Content.y - UsedRect.y - CARD_SPACING;
+	s_PageScroll.Begin(&MainView, &ScrollParams);
+	CUIRect UsedRect = MainView;
+	(this->*Page.m_pfnRender)(MainView);
+	UsedRect.h = MainView.y - UsedRect.y - CARD_SPACING;
 	s_PageScroll.AddRect(UsedRect);
 	s_PageScroll.End();
+}
+
+void CMenus::RenderSettingsSaguasMapStats(CUIRect &MainView)
+{
+	// New runs are only listed after a refresh, so do one whenever the page is opened.
+	static int64_t s_LastRender = 0;
+	const int64_t Now = time_get();
+	if(s_LastRender == 0 || Now - s_LastRender > time_freq())
+	{
+		m_MapStatsSelectedMapId = -1;
+		m_MapStatsListPage = 0;
+		m_MapStatsHistoryPage = 0;
+		GameClient()->m_SaguasMapStats.RefreshSummaries();
+	}
+	s_LastRender = Now;
+
+	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, TALL_ROW_HEIGHT);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapStats, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Record your runs"), &g_Config.m_SgMapStats, true, Localize("Maps you already played stay here when this is off."));
+	MenuStyle::PanelBorder(MainView, MenuStyle::Surface, CARD_ROUNDING);
+	MainView.Margin(12.0f, &MainView);
+	RenderSettingsMapStats(MainView);
 }
 
 void CMenus::RenderSettingsSaguasTranslate(CUIRect &MainView)
@@ -562,35 +610,34 @@ void CMenus::RenderSettingsSaguasTranslate(CUIRect &MainView)
 			str_copy(pCode, CSaguasTranslate::Languages()[Selected].m_pCode, CodeSize);
 	};
 
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Activation"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslate, SaguasRow(&Card, 30.0f), Localize("Translate the chat"), &g_Config.m_SgTranslate, true, Localize("Commands starting with / are never translated."));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Activation"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslate, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Translate the chat"), &g_Config.m_SgTranslate, true, Localize("Commands starting with / are never translated."));
 
 	static CUi::SDropDownState s_InState, s_OutState;
 	static CScrollRegion s_InScroll, s_OutScroll;
 	s_InState.m_SelectionPopupContext.m_pScrollRegion = &s_InScroll;
 	s_OutState.m_SelectionPopupContext.m_pScrollRegion = &s_OutScroll;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Received messages"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateIn, SaguasRow(&Card, 30.0f), Localize("Show a translation below messages"), &g_Config.m_SgTranslateIn, Enabled, Localize("The original message stays. Messages already in your language are not changed."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT + ROW_HEIGHT, Localize("Received messages"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateIn, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show a translation below messages"), &g_Config.m_SgTranslateIn, Enabled, Localize("Messages already in your language are not changed."));
 	LanguageRow(SaguasRow(&Card), Localize("Translate to"), g_Config.m_SgTranslateInTarget, sizeof(g_Config.m_SgTranslateInTarget), s_InState);
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Your messages"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateOut, SaguasRow(&Card, 30.0f), Localize("Translate before sending"), &g_Config.m_SgTranslateOut, Enabled, Localize("Others see the translation. You see what you wrote below it."));
-	LanguageRow(SaguasRow(&Card), Localize("Send in"), g_Config.m_SgTranslateOutTarget, sizeof(g_Config.m_SgTranslateOutTarget), s_OutState);
-
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Service"));
 	const bool Fallback = GameClient()->m_SaguasTranslate.UsingFallback();
-	CUIRect Status = SaguasRow(&Card, 30.0f), Title, Detail;
-	Status.HSplitTop(16.0f, &Title, &Detail);
-	SaguasLabel(Ui(), TextRender(), Title, Fallback ? Localize("SAGUAS server") : "Google", 11.5f, TEXTALIGN_ML, Fallback ? MenuStyle::Warning : MenuStyle::Success);
-	SaguasLabel(Ui(), TextRender(), Detail, Fallback ? Localize("Google blocked your connection for a few minutes. Translation goes through the SAGUAS server.") : Localize("If Google blocks your connection, the SAGUAS server translates instead."), 9.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 18.0f + NOTE_HEIGHT, Localize("Service"));
+	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card, 18.0f), Fallback ? Localize("SAGUAS server") : "Google", 11.5f, TEXTALIGN_ML, Fallback ? MenuStyle::Warning : MenuStyle::Success);
+	SaguasNote(Ui(), TextRender(), &Card, Fallback ? Localize("Google blocked your connection for a few minutes. Translation goes through the SAGUAS server.") : Localize("If Google blocks your connection, the SAGUAS server translates instead."));
+
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + ROW_HEIGHT, Localize("Your messages"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTranslateOut, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Translate before sending"), &g_Config.m_SgTranslateOut, Enabled, Localize("Others see the translation. You see what you wrote below it."));
+	LanguageRow(SaguasRow(&Card), Localize("Send in"), g_Config.m_SgTranslateOutTarget, sizeof(g_Config.m_SgTranslateOutTarget), s_OutState);
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 {
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Activation"));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 2.0f * ROW_HEIGHT + 6.0f + SLIDER_HEIGHT, Localize("Ratio"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgScreenRatioMode, SaguasRow(&Card), Localize("Use a custom screen ratio"), &g_Config.m_SgScreenRatioMode);
-
-	Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT + 6.0f + SLIDER_HEIGHT, Localize("Ratio"));
 	static constexpr struct
 	{
 		const char *m_pName;
@@ -605,64 +652,78 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 		Row.VSplitLeft(Row.w / (NumPresets - i), &Preset, &Row);
 		Preset.Margin(1.0f, &Preset);
 		const bool Selected = g_Config.m_SgScreenRatioMode != 0 && g_Config.m_SgScreenRatio == s_aPresets[i].m_Value;
-		if(DoButton_TabAccent(&s_aPresetButtons[i], s_aPresets[i].m_pName, Selected, &Preset, SegmentCorners(i, NumPresets)))
+		if(DoButton_TabAccent(&s_aPresetButtons[i], s_aPresets[i].m_pName, Selected, &Preset, SegmentCorners(i, NumPresets), 5.0f))
 		{
 			g_Config.m_SgScreenRatio = s_aPresets[i].m_Value;
 			g_Config.m_SgScreenRatioMode = 1;
 		}
 	}
 	Card.HSplitTop(6.0f, nullptr, &Card);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgScreenRatio, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal scale"), &g_Config.m_SgScreenRatio, 50, 200, "%");
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgScreenRatio, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal scale"), &g_Config.m_SgScreenRatio, 50, 200, "%", g_Config.m_SgScreenRatioMode != 0);
 
 	const bool Performance = g_Config.m_SgPerformance != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT + (Performance ? 30.0f : 0.0f), Localize("Performance"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformance, SaguasRow(&Card, 30.0f), Localize("Turn off particles and effects"), &g_Config.m_SgPerformance, true, Localize("Smoke, blood, sparks, skid marks and damage numbers stop being drawn."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + ROW_HEIGHT + (Performance ? TALL_ROW_HEIGHT : 0.0f), Localize("Performance"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformance, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Turn off particles and effects"), &g_Config.m_SgPerformance, true, Localize("Smoke, blood, sparks, skid marks and damage numbers."));
 	if(Performance)
-		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformanceKeepExplosions, SaguasRow(&Card, 30.0f), Localize("Keep explosions"), &g_Config.m_SgPerformanceKeepExplosions, true, Localize("They show where a shot landed."));
+		SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformanceKeepExplosions, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Keep explosions"), &g_Config.m_SgPerformanceKeepExplosions, true, Localize("They show where a shot landed."));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_GfxHighDetail, SaguasRow(&Card), Localize("High graphics detail"), &g_Config.m_GfxHighDetail);
+	Columns.End();
+}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Map progress"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, 30.0f), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("The mark on the bar is your best of this session."));
+void CMenus::RenderSettingsSaguasHud(CUIRect &MainView)
+{
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Map progress"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("The mark on the bar is your best of this session."));
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Spectators"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, 30.0f), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Spectators"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));
+
+	const bool FrozenIndicator = g_Config.m_SgFrozenIndicator != 0;
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + (FrozenIndicator ? SLIDER_HEIGHT + NOTE_HEIGHT : 0.0f), Localize("Frozen tees nearby"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicator, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show them at the edge of the screen"), &g_Config.m_SgFrozenIndicator, true, Localize("Only the ones you cannot see, with the distance in tiles."));
+	if(FrozenIndicator)
+	{
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicatorRange, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Distance"), &g_Config.m_SgFrozenIndicatorRange, 20, 200, Localize(" tiles"));
+		SaguasNote(Ui(), TextRender(), &Card, Localize("Type /showall 1 in the chat to see farther ones."));
+	}
+
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT, Localize("Team"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLastAlive, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Warn on screen when you are the last one alive"), &g_Config.m_SgLastAlive, true, Localize("Shows up when everybody else in your team is frozen."));
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasPractice(CUIRect &MainView)
 {
 	const bool Active = GameClient()->m_SaguasPractice.IsActive();
 
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + ROW_HEIGHT, Localize("Local world"),
-		Localize("Nothing you do in practice reaches the server, and your tee stays where it was."));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPracticeCopyPlayers, SaguasRow(&Card, 30.0f), Localize("Bring the other tees along"), &g_Config.m_SgPracticeCopyPlayers, true, Localize("They stand where they were and you can hook and hammer them."));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), ROW_HEIGHT + TALL_ROW_HEIGHT + NOTE_HEIGHT, Localize("Local world"));
 	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Active ? Localize("Practice is on") : Localize("Practice is off"), 11.5f, TEXTALIGN_ML, Active ? MenuStyle::Success : MenuStyle::TextMuted);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPracticeCopyPlayers, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Bring the other tees along"), &g_Config.m_SgPracticeCopyPlayers, true, Localize("They stand where they were and you can hook and hammer them."));
+	SaguasNote(Ui(), TextRender(), &Card, Localize("Nothing you do in practice reaches the server, and your tee stays where it was."));
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("How to use"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 3.0f * ROW_HEIGHT, Localize("How to use"));
 	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Console (F1): sg_practice turns it on and off."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
 	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("For a key: bind f9 \"sg_practice\""), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
 	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("In the chat, /practice lists the training commands."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 {
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("Events"));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 2.0f * ROW_HEIGHT, Localize("Events"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertUnfreeze, SaguasRow(&Card), Localize("Notify when unfreezing (background)"), &g_Config.m_SgAlertUnfreeze);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertMoved, SaguasRow(&Card), Localize("Notify when moved or the block changes (background)"), &g_Config.m_SgAlertMoved);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLastAlive, SaguasRow(&Card), Localize("Warn on screen when you are the last one alive"), &g_Config.m_SgLastAlive, true, Localize("Shows up when everybody else in your team is frozen."));
 
-	const bool FrozenIndicator = g_Config.m_SgFrozenIndicator != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FrozenIndicator ? SLIDER_HEIGHT : 0.0f), Localize("Frozen tees nearby"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicator, SaguasRow(&Card, 30.0f), Localize("Show them at the edge of the screen"), &g_Config.m_SgFrozenIndicator, true, Localize("Only the ones you cannot see, with the distance in tiles. Type /showall 1 in the chat to see farther ones."));
-	if(FrozenIndicator)
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicatorRange, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Distance"), &g_Config.m_SgFrozenIndicatorRange, 20, 200, Localize(" tiles"));
-
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("How to notify"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 3.0f * ROW_HEIGHT, Localize("How to notify"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertSound, SaguasRow(&Card), Localize("Sound alert"), &g_Config.m_SgAlertSound);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertFlash, SaguasRow(&Card), Localize("Flash taskbar"), &g_Config.m_SgAlertFlash);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertDesktop, SaguasRow(&Card), Localize("Desktop notification"), &g_Config.m_SgAlertDesktop);
 
 	const bool AutoReply = g_Config.m_SgAfkAutoReply != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT + (AutoReply ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("AFK and return"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 2.0f * ROW_HEIGHT + (AutoReply ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("AFK and return"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAfkNotifyOnReturn, SaguasRow(&Card), Localize("Notify in chat when returning if someone tagged you"), &g_Config.m_SgAfkNotifyOnReturn);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAfkAutoReply, SaguasRow(&Card), Localize("Auto-responder when tagged while tabbed out (AFK)"), &g_Config.m_SgAfkAutoReply);
 	if(AutoReply)
@@ -675,6 +736,7 @@ void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 		Ui()->DoEditBox(&s_AfkMsgInput, &Input, 12.0f, IGraphics::CORNER_ALL);
 		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAfkAutoReplyCooldown, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Cooldown per player"), &g_Config.m_SgAfkAutoReplyCooldown, 5, 120, "s");
 	}
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
@@ -689,7 +751,7 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 		CUIRect ModeButton;
 		Row.VSplitLeft(Row.w / (SG_INPUTS_LENGTH - i), &ModeButton, &Row);
 		ModeButton.Margin(1.0f, &ModeButton);
-		if(DoButton_TabAccent(&s_aModeButtons[i], s_apModeNames[i], g_Config.m_SgInputs == i, &ModeButton, SegmentCorners(i, SG_INPUTS_LENGTH)))
+		if(DoButton_TabAccent(&s_aModeButtons[i], i == 0 ? Localize("Off") : s_apModeNames[i], g_Config.m_SgInputs == i, &ModeButton, SegmentCorners(i, SG_INPUTS_LENGTH), 5.0f))
 		{
 			g_Config.m_SgInputs = i;
 			DefaultModeAmount(i);
@@ -703,63 +765,75 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 	int *pInterpolation = ModeInterpolation(Mode);
 	int *pAdaptiveJitter = ModeAdaptiveJitter(Mode);
 	int *pCollisionClamp = ModeCollisionClamp(Mode);
-	const char *pNote = Localize("Re-predicting on key press removes the input delay.");
 	if(pAmount == nullptr)
 	{
-		Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Adjustments"), pNote);
+		Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT);
 		SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Choose a mode to adjust the prediction."), 11.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
+		return;
 	}
-	else
+
+	CSaguasColumns Columns(&MainView);
+	const float ExtraHeight = Mode == SG_INPUTS_ACLIENT ? SLIDER_HEIGHT : 2.0f * ROW_HEIGHT;
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), SLIDER_HEIGHT + ExtraHeight + ROW_HEIGHT + NOTE_HEIGHT, Localize("Your tee"));
+	SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Prediction offset (0.01 ticks)"), pAmount, 0, 1000);
+	if(Mode == SG_INPUTS_ACLIENT)
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAclientInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgAclientInputLatencyComp, 0, 50, "%");
+	if(pAdaptiveJitter)
+		SaguasToggleRow(Ui(), TextRender(), pAdaptiveJitter, SaguasRow(&Card), Localize("Follow the ping variation"), pAdaptiveJitter);
+	if(pCollisionClamp)
+		SaguasToggleRow(Ui(), TextRender(), pCollisionClamp, SaguasRow(&Card), Localize("Stop the tee at walls"), pCollisionClamp);
+
+	const CUIRect InterpolationRow = SaguasRow(&Card);
+	CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), InterpolationRow, Localize("Interpolation"), InterpolationRow.w * 0.6f);
+	static CButtonContainer s_aInterpolationButtons[3];
+	static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
+	static const char *s_apAxv3InterpolationNames[3] = {"Monotone", "Cubic", "Smooth"};
+	for(int i = 0; i < 3; i++)
 	{
-		float Height = 2.0f * SLIDER_HEIGHT + 2.0f * ROW_HEIGHT;
-		if(Mode == SG_INPUTS_ACLIENT)
-			Height += SLIDER_HEIGHT;
-		else
-			Height += 2.0f * ROW_HEIGHT;
-
-		Card = SaguasCard(Ui(), TextRender(), &MainView, Height, Localize("Adjustments"), pNote);
-		SaguasSliderRow(Ui(), TextRender(), pAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Prediction offset (0.01 ticks)"), pAmount, 0, 1000);
-		if(Mode == SG_INPUTS_ACLIENT)
-			SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAclientInputLatencyComp, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Latency compensation"), &g_Config.m_SgAclientInputLatencyComp, 0, 50, "%");
-		if(pAdaptiveJitter)
-			SaguasToggleRow(Ui(), TextRender(), pAdaptiveJitter, SaguasRow(&Card), Localize("Follow the ping variation"), pAdaptiveJitter);
-		if(pCollisionClamp)
-			SaguasToggleRow(Ui(), TextRender(), pCollisionClamp, SaguasRow(&Card), Localize("Stop the tee at walls"), pCollisionClamp);
-		SaguasSliderRow(Ui(), TextRender(), pOthersAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Offset for other tees (0.01 ticks)"), pOthersAmount, 0, 1000);
-
-		const CUIRect InterpolationRow = SaguasRow(&Card);
-		CUIRect Segments = SaguasFieldRow(Ui(), TextRender(), InterpolationRow, Localize("Interpolation"), InterpolationRow.w * 0.5f);
-		static CButtonContainer s_aInterpolationButtons[3];
-		static const char *s_apInterpolationNames[3] = {"Linear", "Cubic", "Smooth"};
-		static const char *s_apAxv3InterpolationNames[3] = {"Monotone", "Cubic", "Smooth"};
-		for(int i = 0; i < 3; i++)
-		{
-			CUIRect Button;
-			Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
-			Button.Margin(1.0f, &Button);
-			const char *pName = Mode == SG_INPUTS_AXV3 ? s_apAxv3InterpolationNames[i] : s_apInterpolationNames[i];
-			if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(pName), *pInterpolation == i + 1, &Button, SegmentCorners(i, 3)))
-				*pInterpolation = i + 1;
-		}
-
-		SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
+		CUIRect Button;
+		Segments.VSplitLeft(Segments.w / (3 - i), &Button, &Segments);
+		Button.Margin(1.0f, &Button);
+		const char *pName = Mode == SG_INPUTS_AXV3 ? s_apAxv3InterpolationNames[i] : s_apInterpolationNames[i];
+		if(DoButton_TabAccent(&s_aInterpolationButtons[i], Localize(pName), *pInterpolation == i + 1, &Button, SegmentCorners(i, 3), 5.0f))
+			*pInterpolation = i + 1;
 	}
+	SaguasNote(Ui(), TextRender(), &Card, Localize("Re-predicting on key press removes the input delay."));
 
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), ROW_HEIGHT + SLIDER_HEIGHT, Localize("Other tees"));
+	SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
+	SaguasSliderRow(Ui(), TextRender(), pOthersAmount, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Offset for other tees (0.01 ticks)"), pOthersAmount, 0, 1000, "", *pOthers != 0);
+	Columns.End();
+}
+
+void CMenus::RenderSettingsSaguasAntiPing(CUIRect &MainView)
+{
 	const bool AntiPing = g_Config.m_ClAntiPing != 0;
 	const bool Improved = AntiPing && g_Config.m_SgAntiPingImproved != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT + 30.0f + (Improved ? SLIDER_HEIGHT : 0.0f), Localize("AntiPing"));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), ROW_HEIGHT + TALL_ROW_HEIGHT + (Improved ? SLIDER_HEIGHT + NOTE_HEIGHT : 0.0f), "AntiPing");
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClAntiPing, SaguasRow(&Card), Localize("Predict where the other tees are"), &g_Config.m_ClAntiPing);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImproved, SaguasRow(&Card, 30.0f), Localize("Hide the jumps of a wrong prediction"), &g_Config.m_SgAntiPingImproved, AntiPing, Localize("The other tees slide to the right place instead of jumping there."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImproved, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Hide the jumps of a wrong prediction"), &g_Config.m_SgAntiPingImproved, AntiPing, Localize("The other tees slide to the right place instead of jumping there."));
 	if(Improved)
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImprovedTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Time to slide (more is smoother, less is more exact)"), &g_Config.m_SgAntiPingImprovedTime, 10, 200, " ms");
+	{
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImprovedTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Time to slide"), &g_Config.m_SgAntiPingImprovedTime, 10, 200, " ms");
+		SaguasNote(Ui(), TextRender(), &Card, Localize("More is smoother, less is more exact."));
+	}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * 30.0f, Localize("While you are frozen"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealSelf, SaguasRow(&Card, 30.0f), Localize("Show your real position"), &g_Config.m_SgFreezeRealSelf, true, Localize("No prediction until just before you can move again."));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealOthers, SaguasRow(&Card, 30.0f), Localize("Show the real position of the others"), &g_Config.m_SgFreezeRealOthers, AntiPing, Localize("Pauses AntiPing while you cannot move."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 2.0f * TALL_ROW_HEIGHT, Localize("While you are frozen"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealSelf, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show your real position"), &g_Config.m_SgFreezeRealSelf, true, Localize("No prediction until just before you can move again."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealOthers, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show the real position of the others"), &g_Config.m_SgFreezeRealOthers, AntiPing, Localize("Pauses AntiPing while you cannot move."));
+	Columns.End();
+}
+
+void CMenus::RenderSettingsSaguasGores(CUIRect &MainView)
+{
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Hammer"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Back to your weapon after hammering"), &g_Config.m_SgGores, true, Localize("The weapon comes back as soon as the hit lands."));
 
 	const bool FinishName = g_Config.m_SgFinishName != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFinishName, SaguasRow(&Card, 30.0f), Localize("Change name near the finish"), &g_Config.m_SgFinishName, true, Localize("The old name comes back once you are far from the finish again."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFinishName, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Change name near the finish"), &g_Config.m_SgFinishName, true, Localize("The old name comes back once you are far from the finish again."));
 	if(FinishName)
 	{
 		const CUIRect Row = SaguasRow(&Card);
@@ -772,43 +846,56 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 	}
 
 	const bool AutoVote = g_Config.m_SgAutoVoteNoMap != 0;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (AutoVote ? 2.0f * SLIDER_HEIGHT : 0.0f), Localize("Votes"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMap, SaguasRow(&Card, 30.0f), Localize("Vote no on map changes during a run"), &g_Config.m_SgAutoVoteNoMap, true, Localize("Votes about players are never answered for you."));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + (AutoVote ? 2.0f * SLIDER_HEIGHT : 0.0f), Localize("Votes"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMap, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Vote no on map changes during a run"), &g_Config.m_SgAutoVoteNoMap, true, Localize("Votes about players are never answered for you."));
 	if(AutoVote)
 	{
 		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapProgress, SaguasRow(&Card, SLIDER_HEIGHT), Localize("From this part of the map on"), &g_Config.m_SgAutoVoteNoMapProgress, 5, 100, "%");
 		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAutoVoteNoMapTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Or after this time"), &g_Config.m_SgAutoVoteNoMapTime, 10, 1800, "s");
 	}
+	Columns.End();
+}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f, Localize("Gores"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, 30.0f), Localize("Back to your weapon after hammering"), &g_Config.m_SgGores, true, Localize("The hammer becomes a tap: the weapon comes back as soon as the hit lands."));
+void CMenus::RenderSettingsSaguasMusic(CUIRect &MainView)
+{
+	const bool Player = g_Config.m_SgMediaPlayer != 0;
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT + SLIDER_HEIGHT, Localize("Music player"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMediaPlayer, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show the music player"), &g_Config.m_SgMediaPlayer, true, Localize("Open the chat in a game to see the whole player."));
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgMediaPlayerScale, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Size"), &g_Config.m_SgMediaPlayerScale, 50, 150, "%", Player);
+
+	const bool Online = g_Config.m_SgPresence != 0;
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), SLIDER_HEIGHT + NOTE_HEIGHT, Localize("Shared music"));
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgMusicVolume, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Volume of the music of others"), &g_Config.m_SgMusicVolume, 0, 100, "%", Player && Online);
+	SaguasNote(Ui(), TextRender(), &Card, Online ? Localize("Share your music or listen to others in the list below the player.") : Localize("To share music, turn on the SAGUAS players option in the Badge tab."), Online ? MenuStyle::TextMuted : MenuStyle::Warning);
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasBadge(CUIRect &MainView)
 {
-	CUIRect PreviewCard, LeftCell, RightCell;
+	CUIRect PreviewCard;
 	MainView.HSplitTop(100.0f, &PreviewCard, &MainView);
 	MainView.HSplitTop(CARD_SPACING, nullptr, &MainView);
-	MenuStyle::PanelBorder(PreviewCard, MenuStyle::Surface);
+	MenuStyle::PanelBorder(PreviewCard, MenuStyle::Surface, CARD_ROUNDING);
 
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT, Localize("Where to show"));
-	SaguasRow(&Card).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboard, LeftCell, Localize("Show badges in the scoreboard"), &g_Config.m_ClSaguasBadgeScoreboard);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplate, RightCell, Localize("Show badges in name plates"), &g_Config.m_ClSaguasBadgeNameplate);
+	CSaguasColumns Columns(&MainView);
 	const bool ScoreboardBadgeOn = g_Config.m_ClSaguasBadgeScoreboard != 0;
 	const bool NamePlateBadgeOn = g_Config.m_ClSaguasBadge && g_Config.m_ClSaguasBadgeNameplate;
-	SaguasRow(&Card).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeAboveSelf, LeftCell, Localize("Show your badge above yourself"), &g_Config.m_ClSaguasBadgeAboveSelf, NamePlateBadgeOn);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateDynamic, RightCell, Localize("Dynamic badge position"), &g_Config.m_ClSaguasBadgeNameplateDynamic, NamePlateBadgeOn);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPresence, SaguasRow(&Card), Localize("Show Saguas users per server in the server browser"), &g_Config.m_SgPresence);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 4.0f * ROW_HEIGHT, Localize("Where to show"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboard, SaguasRow(&Card), Localize("Show badges in the scoreboard"), &g_Config.m_ClSaguasBadgeScoreboard);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplate, SaguasRow(&Card), Localize("Show badges in name plates"), &g_Config.m_ClSaguasBadgeNameplate);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeAboveSelf, SaguasRow(&Card), Localize("Show your badge above yourself"), &g_Config.m_ClSaguasBadgeAboveSelf, NamePlateBadgeOn);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateDynamic, SaguasRow(&Card), Localize("Dynamic badge position"), &g_Config.m_ClSaguasBadgeNameplateDynamic, NamePlateBadgeOn);
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * SLIDER_HEIGHT, Localize("Size and position"));
-	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboardSize, LeftCell, Localize("Scoreboard badge size"), &g_Config.m_ClSaguasBadgeScoreboardSize, -50, 100, "", ScoreboardBadgeOn);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateSize, RightCell, Localize("Name plate badge size"), &g_Config.m_ClSaguasBadgeNameplateSize, -50, 100, "", NamePlateBadgeOn);
-	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetX, LeftCell, Localize("Horizontal badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetX, -400, 400, "", NamePlateBadgeOn);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetY, RightCell, Localize("Vertical badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetY, -400, 400, "", NamePlateBadgeOn);
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("SAGUAS players"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPresence, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show Saguas users per server in the server browser"), &g_Config.m_SgPresence, true, Localize("You appear to them as well. Needed to share music."));
+
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 4.0f * SLIDER_HEIGHT, Localize("Size and position"));
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeScoreboardSize, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Scoreboard badge size"), &g_Config.m_ClSaguasBadgeScoreboardSize, -50, 100, "", ScoreboardBadgeOn);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateSize, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Name plate badge size"), &g_Config.m_ClSaguasBadgeNameplateSize, -50, 100, "", NamePlateBadgeOn);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetX, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetX, -400, 400, "", NamePlateBadgeOn);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_ClSaguasBadgeNameplateOffsetY, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Vertical badge offset"), &g_Config.m_ClSaguasBadgeNameplateOffsetY, -400, 400, "", NamePlateBadgeOn);
+	Columns.End();
 
 	GameClient()->m_NamePlates.RenderNamePlatePreview(vec2(PreviewCard.x + PreviewCard.w / 2.0f, PreviewCard.y + PreviewCard.h / 2.0f - 10.0f), 0, true);
 }
@@ -817,7 +904,8 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect &MainView)
 {
 	CSaguasTwitch &Twitch = GameClient()->m_SaguasTwitch;
 
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 36.0f + 8.0f + ROW_HEIGHT, Localize("Connection"));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 36.0f + 8.0f + ROW_HEIGHT, Localize("Connection"));
 	CUIRect Status = SaguasRow(&Card, 36.0f);
 	CUIRect Avatar, Action;
 	Status.VSplitLeft(36.0f, &Avatar, &Status);
@@ -839,7 +927,7 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect &MainView)
 	}
 	else
 	{
-		SaguasIcon(Ui(), TextRender(), Avatar, FontIcon::VIDEO, 15.0f, MenuStyle::TextSecondary);
+		MenuStyle::Icon(Ui(), TextRender(), Avatar, FontIcon::VIDEO, 15.0f, MenuStyle::TextSecondary);
 	}
 
 	Ui()->DoLabel(&Status, Twitch.StatusText(), 13.0f, TEXTALIGN_ML);
@@ -873,7 +961,7 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect &MainView)
 			str_copy(g_Config.m_SgTwitchChannel, Twitch.Channel(), sizeof(g_Config.m_SgTwitchChannel));
 	}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT + SLIDER_HEIGHT, Localize("Notifications"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), ROW_HEIGHT + SLIDER_HEIGHT, Localize("Notifications"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgTwitchSound, SaguasRow(&Card), Localize("Notification sound"), &g_Config.m_SgTwitchSound);
 	CUIRect Volume = SaguasRow(&Card, SLIDER_HEIGHT);
 	CUIRect Test;
@@ -884,6 +972,7 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect &MainView)
 	static CButtonContainer s_TestSoundButton;
 	if(DoButton_Menu(&s_TestSoundButton, Localize("Test"), 0, &Test, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.3f, MenuStyle::SurfaceElevated))
 		Twitch.PlayTestSound();
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasKog(CUIRect &MainView)
@@ -891,27 +980,15 @@ void CMenus::RenderSettingsSaguasKog(CUIRect &MainView)
 	CSaguasKog &Kog = GameClient()->m_SaguasKog;
 	const float Rounding = 4.0f;
 
-	// ---------- Row 1: Individual / KoG tabs, reload and web links ----------
+	// ---------- Row 1: reload and web links ----------
 	CUIRect Toolbar, LeftGroup, RightGroup, Button;
 	MainView.HSplitTop(24.0f, &Toolbar, &MainView);
 	Toolbar.VSplitRight(152.0f, &LeftGroup, &RightGroup);
 
-	static CButtonContainer s_IndividualTab;
-	static CButtonContainer s_KogTab;
 	static CButtonContainer s_RefreshButton;
 	static CButtonContainer s_DDNetWebButton;
 	static CButtonContainer s_KoGWebButton;
 
-	LeftGroup.VSplitLeft(84.0f, &Button, &LeftGroup);
-	Button.Margin(1.0f, &Button);
-	DoButton_Menu(&s_IndividualTab, Localize("Individual"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L, Rounding, 0.22f, MenuStyle::Accent);
-
-	LeftGroup.VSplitLeft(6.0f, nullptr, &LeftGroup);
-	LeftGroup.VSplitLeft(60.0f, &Button, &LeftGroup);
-	Button.Margin(1.0f, &Button);
-	DoButton_Menu(&s_KogTab, "KoG", 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R, Rounding, 0.22f, MenuStyle::Accent);
-
-	LeftGroup.VSplitLeft(10.0f, nullptr, &LeftGroup);
 	LeftGroup.VSplitLeft(88.0f, &Button, &LeftGroup);
 	if(DoButton_Menu(&s_RefreshButton, Localize("Reload"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, Rounding, 0.22f, MenuStyle::SurfaceElevated))
 		Kog.Refresh();
@@ -1243,27 +1320,26 @@ void CMenus::RenderSettingsSaguasKog(CUIRect &MainView)
 
 void CMenus::RenderSettingsSaguasFocus(CUIRect &MainView)
 {
-	CUIRect LeftCell, RightCell;
-
-	CUIRect Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT, Localize("Activation"));
+	CSaguasColumns Columns(&MainView);
+	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 2.0f * ROW_HEIGHT, Localize("Activation"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusActive, SaguasRow(&Card), Localize("Enable Focus Mode"), &g_Config.m_SgFocusActive);
 	static CButtonContainer s_FocusKeyButton;
 	static CButtonContainer s_FocusKeyClearButton;
 	SaguasKeyRow(Ui(), TextRender(), GameClient()->m_KeyBinder, &s_FocusKeyButton, &s_FocusKeyClearButton, SaguasRow(&Card), Localize("Focus Mode key"), &g_Config.m_SgFocusKey, &g_Config.m_SgFocusKeyModifier);
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 5.0f * ROW_HEIGHT, Localize("What to hide"));
-	SaguasRow(&Card).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideHud, LeftCell, Localize("Hide full HUD"), &g_Config.m_SgFocusHideHud);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideChat, RightCell, Localize("Hide chat"), &g_Config.m_SgFocusHideChat);
-	SaguasRow(&Card).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideNameplates, LeftCell, Localize("Hide names (name plates)"), &g_Config.m_SgFocusHideNameplates);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideScoreboard, RightCell, Localize("Hide scoreboard (Tab)"), &g_Config.m_SgFocusHideScoreboard);
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), ROW_HEIGHT + NOTE_HEIGHT, Localize("Chat"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusAutoReply, SaguasRow(&Card), Localize("Auto-reply if mentioned while chat is hidden"), &g_Config.m_SgFocusAutoReply);
+	SaguasNote(Ui(), TextRender(), &Card, Localize("Focus auto-reply uses the AFK message configured in the Alerts tab."));
+
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 7.0f * ROW_HEIGHT, Localize("What to hide"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideHud, SaguasRow(&Card), Localize("Hide full HUD"), &g_Config.m_SgFocusHideHud);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideChat, SaguasRow(&Card), Localize("Hide chat"), &g_Config.m_SgFocusHideChat);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideNameplates, SaguasRow(&Card), Localize("Hide names (name plates)"), &g_Config.m_SgFocusHideNameplates);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideScoreboard, SaguasRow(&Card), Localize("Hide scoreboard (Tab)"), &g_Config.m_SgFocusHideScoreboard);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideMedia, SaguasRow(&Card), Localize("Hide music player"), &g_Config.m_SgFocusHideMedia);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideEffects, SaguasRow(&Card), Localize("Hide visual effects (particles and trails)"), &g_Config.m_SgFocusHideEffects);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusHideSecondary, SaguasRow(&Card), Localize("Hide secondary UI (killfeed, broadcasts, overlays)"), &g_Config.m_SgFocusHideSecondary);
-
-	Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT, Localize("Chat"), Localize("Focus auto-reply uses the AFK message configured in the Alerts tab."));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFocusAutoReply, SaguasRow(&Card), Localize("Auto-reply if mentioned while chat is hidden"), &g_Config.m_SgFocusAutoReply);
+	Columns.End();
 }
 
 void CMenus::RenderSettingsSaguasCredits(CUIRect &MainView)
@@ -1271,7 +1347,7 @@ void CMenus::RenderSettingsSaguasCredits(CUIRect &MainView)
 	CUIRect Card, Info, SkinArea, Line;
 
 	MainView.HSplitTop(136.0f, &Card, &MainView);
-	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, CARD_ROUNDING);
 	Card.VSplitLeft(136.0f, &SkinArea, &Info);
 
 	const CSkin *pSkin = GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin);
@@ -1306,13 +1382,13 @@ void CMenus::RenderSettingsSaguasCredits(CUIRect &MainView)
 void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 {
 	CSaguasVoice &Voice = GameClient()->m_SaguasVoice;
-	CUIRect Card, LeftCell, RightCell;
+	CUIRect Card;
 
 	// Status card
 	MainView.HSplitTop(50.0f, &Card, &MainView);
 	MainView.HSplitTop(CARD_SPACING, nullptr, &MainView);
-	MenuStyle::PanelBorder(Card, MenuStyle::Surface);
-	Card.VMargin(12.0f, &Card);
+	MenuStyle::PanelBorder(Card, MenuStyle::Surface, CARD_ROUNDING);
+	Card.VMargin(14.0f, &Card);
 	Card.HMargin(7.0f, &Card);
 
 	CUIRect StatusLine, DetailLine;
@@ -1401,7 +1477,8 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * ROW_HEIGHT, Localize("Connection"));
+	CSaguasColumns Columns(&MainView);
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), 2.0f * ROW_HEIGHT, Localize("Connection"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceEnable, SaguasRow(&Card), Localize("Enable voice chat"), &g_Config.m_SgVoiceEnable);
 	static CLineInput s_VoiceRoomInput;
 	s_VoiceRoomInput.SetBuffer(g_Config.m_SgVoiceRoom, sizeof(g_Config.m_SgVoiceRoom));
@@ -1409,22 +1486,25 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 	const CUIRect RoomInput = SaguasFieldRow(Ui(), TextRender(), SaguasRow(&Card), Localize("Room"), 180.0f);
 	Ui()->DoEditBox(&s_VoiceRoomInput, &RoomInput, 12.0f, IGraphics::CORNER_ALL);
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, 3.0f * ROW_HEIGHT + SLIDER_HEIGHT, Localize("Microphone"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), SLIDER_HEIGHT + ROW_HEIGHT + NOTE_HEIGHT, Localize("Playback"));
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceVolume, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Voice volume"), &g_Config.m_SgVoiceVolume, 0, 100, "%");
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceOverlay, SaguasRow(&Card), Localize("Show in-game overlay"), &g_Config.m_SgVoiceOverlay);
+	SaguasNote(Ui(), TextRender(), &Card, Localize("Voice chat uses the game sound output (snd_enable)."));
+
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 3.0f * ROW_HEIGHT + 2.0f * SLIDER_HEIGHT + 30.0f, Localize("Microphone"));
 	static CButtonContainer s_VoiceKeyButton;
 	static CButtonContainer s_VoiceKeyClearButton;
 	SaguasKeyRow(Ui(), TextRender(), GameClient()->m_KeyBinder, &s_VoiceKeyButton, &s_VoiceKeyClearButton, SaguasRow(&Card), Localize("Push-to-talk key"), &g_Config.m_SgVoiceKey, &g_Config.m_SgVoiceKeyModifier);
-	SaguasRow(&Card).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMode, LeftCell, Localize("Open microphone (voice activation)"), &g_Config.m_SgVoiceMode);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMute, RightCell, Localize("Mute microphone"), &g_Config.m_SgVoiceMute);
-	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceThreshold, LeftCell, Localize("Voice threshold"), &g_Config.m_SgVoiceThreshold, 0, 100, "%", g_Config.m_SgVoiceMode != 0);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceGain, RightCell, Localize("Microphone gain"), &g_Config.m_SgVoiceGain, 25, 200, "%");
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMode, SaguasRow(&Card), Localize("Open microphone (voice activation)"), &g_Config.m_SgVoiceMode);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceMute, SaguasRow(&Card), Localize("Mute microphone"), &g_Config.m_SgVoiceMute);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceThreshold, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Voice threshold"), &g_Config.m_SgVoiceThreshold, 0, 100, "%", g_Config.m_SgVoiceMode != 0);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceGain, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Microphone gain"), &g_Config.m_SgVoiceGain, 25, 200, "%");
 
 	// Level meter: shows whether you are loud enough to be heard.
 	{
-		CUIRect Meter = SaguasRow(&Card), Label, Bar;
-		Meter.VSplitLeft(std::min(220.0f, Meter.w * 0.4f), &Label, &Bar);
-		Bar.HMargin(6.0f, &Bar);
+		const CUIRect Label = SaguasRow(&Card, 18.0f);
+		CUIRect Bar = SaguasRow(&Card, 12.0f);
+		Bar.HSplitTop(2.0f, nullptr, &Bar);
 		const CSaguasVoice &Mic = GameClient()->m_SaguasVoice;
 		const bool Live = Mic.Status() == CSaguasVoice::EStatus::CONNECTED;
 		const bool PushToTalk = g_Config.m_SgVoiceMode == 0;
@@ -1463,7 +1543,7 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 			pText = PushToTalk ? Localize("Hold the key and speak") : Localize("Speak to test");
 		SaguasLabel(Ui(), TextRender(), Label, pText, 10.0f, TEXTALIGN_ML, TextColor);
 
-		Bar.Draw(MenuStyle::Surface, IGraphics::CORNER_ALL, Bar.h / 2.0f);
+		Bar.Draw(MenuStyle::SurfaceElevated, IGraphics::CORNER_ALL, Bar.h / 2.0f);
 		if(Live && Level > 0.0f)
 		{
 			CUIRect Fill = Bar;
@@ -1480,11 +1560,7 @@ void CMenus::RenderSettingsSaguasVoice(CUIRect &MainView)
 		}
 	}
 
-	Card = SaguasCard(Ui(), TextRender(), &MainView, SLIDER_HEIGHT, Localize("Playback"), Localize("Voice chat uses the game sound output (snd_enable)."));
-	SaguasRow(&Card, SLIDER_HEIGHT).VSplitMid(&LeftCell, &RightCell, COLUMN_SPACING);
-	RightCell.HMargin((SLIDER_HEIGHT - ROW_HEIGHT) / 2.0f, &RightCell);
-	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgVoiceVolume, LeftCell, Localize("Voice volume"), &g_Config.m_SgVoiceVolume, 0, 100, "%");
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgVoiceOverlay, RightCell, Localize("Show in-game overlay"), &g_Config.m_SgVoiceOverlay);
+	Columns.End();
 }
 
 bool CMenus::ShowSaguasLogin()
@@ -1514,7 +1590,7 @@ void CMenus::RenderSaguasLogin(CUIRect Screen)
 	Icon.w = Icon.h;
 	Icon.x = Row.x + (Row.w - Icon.w) / 2.0f;
 	Icon.Draw(MenuStyle::Accent, IGraphics::CORNER_ALL, 8.0f);
-	SaguasIcon(Ui(), TextRender(), Icon, ICON_MEDAL, 20.0f, TextRender()->DefaultTextColor());
+	MenuStyle::Icon(Ui(), TextRender(), Icon, ICON_MEDAL, 20.0f, TextRender()->DefaultTextColor());
 	Box.HSplitTop(10.0f, nullptr, &Box);
 	Box.HSplitTop(28.0f, &Row, &Box);
 	Ui()->DoLabel(&Row, "SAGUAS Client", 22.0f, TEXTALIGN_MC);
@@ -1665,7 +1741,11 @@ void CMenus::RenderSettingsSaguasAchievements(CUIRect &MainView)
 	const int NumUnlocked = (int)std::count_if(vAchievements.begin(), vAchievements.end(), [](const auto &Achievement) { return Achievement.m_Unlocked; });
 	str_format(aText, sizeof(aText), "%d / %d", NumUnlocked, (int)vAchievements.size());
 	constexpr float AchievementHeight = 42.0f;
-	Card = SaguasCard(Ui(), TextRender(), &MainView, (float)vAchievements.size() * AchievementHeight, Localize("Achievements"), aText);
+	Card = SaguasCard(Ui(), TextRender(), &MainView, (float)vAchievements.size() * AchievementHeight, Localize("Achievements"));
+	CUIRect Count = Card;
+	Count.y -= CARD_TITLE_HEIGHT;
+	Count.h = CARD_TITLE_HEIGHT - 6.0f;
+	SaguasLabel(Ui(), TextRender(), Count, aText, 11.5f, TEXTALIGN_MR, MenuStyle::Link);
 	for(const CSaguasAccount::SAchievement &Achievement : vAchievements)
 	{
 		CUIRect Icon, Info, State, Line;
@@ -1675,7 +1755,7 @@ void CMenus::RenderSettingsSaguasAchievements(CUIRect &MainView)
 		Info.VSplitLeft(10.0f, nullptr, &Info);
 		Info.VSplitRight(110.0f, &Info, &State);
 		Icon.Draw(Achievement.m_Unlocked ? MenuStyle::Accent : MenuStyle::SurfaceElevated, IGraphics::CORNER_ALL, 6.0f);
-		SaguasIcon(Ui(), TextRender(), Icon, Achievement.m_Unlocked ? ICON_MEDAL : FontIcon::LOCK, 14.0f, Achievement.m_Unlocked ? TextRender()->DefaultTextColor() : MenuStyle::TextMuted);
+		MenuStyle::Icon(Ui(), TextRender(), Icon, Achievement.m_Unlocked ? ICON_MEDAL : FontIcon::LOCK, 14.0f, Achievement.m_Unlocked ? TextRender()->DefaultTextColor() : MenuStyle::TextMuted);
 
 		Info.HSplitTop(15.0f, &Line, &Info);
 		Ui()->DoLabel(&Line, Achievement.m_Name.c_str(), 12.0f, TEXTALIGN_ML);

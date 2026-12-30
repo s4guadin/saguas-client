@@ -611,13 +611,17 @@ protected:
 	void RenderSettingsSaguasCredits(CUIRect &MainView);
 	void RenderSettingsSaguasAchievements(CUIRect &MainView);
 	void RenderSettingsSaguasTranslate(CUIRect &MainView);
+	void RenderSettingsSaguasAntiPing(CUIRect &MainView);
+	void RenderSettingsSaguasGores(CUIRect &MainView);
+	void RenderSettingsSaguasHud(CUIRect &MainView);
+	void RenderSettingsSaguasMusic(CUIRect &MainView);
+	void RenderSettingsSaguasMapStats(CUIRect &MainView);
 	bool ShowSaguasLogin();
 	void RenderSaguasLogin(CUIRect Screen);
 	bool m_SaguasLoginSkipped = false;
 
 	// found in menus_settings_mapstats.cpp
 	void RenderSettingsMapStats(CUIRect MainView);
-	bool m_MapStatsOpen = false;
 	int m_MapStatsSelectedMapId = -1;
 	int m_MapStatsListPage = 0;
 	int m_MapStatsHistoryPage = 0;

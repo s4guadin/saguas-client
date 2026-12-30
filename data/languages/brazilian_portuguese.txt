@@ -3938,3 +3938,98 @@ Show the real position of the others
 Pauses AntiPing while you cannot move.
 == Pausa o AntiPing enquanto você não pode se mexer.
 
+Input prediction. Higher values feel more responsive.
+== Previsão de input. Valores mais altos respondem mais rápido.
+
+Screen ratio and performance. HUD and menus stay normal.
+== Proporção e desempenho. HUD e menus ficam normais.
+
+How the other tees are shown despite your ping.
+== Como os outros tees aparecem apesar do seu ping.
+
+Help during a run: hammer, votes and finish line.
+== Ajudas durante a run: martelo, votos e chegada.
+
+Information drawn on the screen while you play.
+== Informações desenhadas na tela enquanto você joga.
+
+Player on the screen and music shared with others.
+== Player na tela e música compartilhada com os outros.
+
+Your times, records and statistics on each map.
+== Seus tempos, recordes e estatísticas em cada mapa.
+
+Music
+== Música
+
+Maps
+== Mapas
+
+Profile
+== Perfil
+
+Record your runs
+== Registrar suas runs
+
+Maps you already played stay here when this is off.
+== Os mapas já jogados continuam aqui se você desligar.
+
+Messages already in your language are not changed.
+== Mensagens que já estão no seu idioma não mudam.
+
+Smoke, blood, sparks, skid marks and damage numbers.
+== Fumaça, sangue, faíscas, derrapagem e números de dano.
+
+Only the ones you cannot see, with the distance in tiles.
+== Só os que você não está vendo, com a distância em blocos.
+
+Type /showall 1 in the chat to see farther ones.
+== Digite /showall 1 no chat para ver os mais longe.
+
+Your tee
+== Seu tee
+
+Other tees
+== Outros tees
+
+Time to slide
+== Tempo do deslize
+
+More is smoother, less is more exact.
+== Mais alto é mais suave, mais baixo é mais exato.
+
+The weapon comes back as soon as the hit lands.
+== A arma volta assim que o golpe acerta.
+
+Music player
+== Player de música
+
+Show the music player
+== Mostrar o player de música
+
+Open the chat in a game to see the whole player.
+== Abra o chat numa partida para ver o player inteiro.
+
+Shared music
+== Música compartilhada
+
+Volume of the music of others
+== Volume da música dos outros
+
+Share your music or listen to others in the list below the player.
+== Compartilhe sua música ou ouça a dos outros na lista abaixo do player.
+
+To share music, turn on the SAGUAS players option in the Badge tab.
+== Para compartilhar música, ligue a opção Jogadores do SAGUAS na aba Selo.
+
+SAGUAS players
+== Jogadores do SAGUAS
+
+You appear to them as well. Needed to share music.
+== Você também aparece para eles. Necessário para compartilhar música.
+
+Difference
+== Diferença
+
+Attempt
+== Tentativa
