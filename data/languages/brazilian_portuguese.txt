@@ -3698,15 +3698,6 @@ Monotone
 Nobody is listening yet
 == Ninguém está ouvindo ainda
 
-Last alive - %d frozen
-== Último vivo - %d congelados
-
-Warn on screen when you are the last one alive
-== Avisar na tela quando você for o último vivo
-
-Shows up when everybody else in your team is frozen.
-== Aparece quando todo o resto do seu time está congelado.
-
 Performance
 == Desempenho
 
@@ -3902,15 +3893,6 @@ Show how far you are from the finish
 A percentage at the side of the screen, above the eye.
 == Uma porcentagem no lado da tela, acima do olhinho.
 
-Frozen tees nearby
-== Congelados próximos
-
-Show them at the edge of the screen
-== Mostrar na borda da tela
-
-Only the ones you cannot see, with the distance in tiles. Type /showall 1 in the chat to see farther ones.
-== Só os que você não está vendo, com a distância em blocos. Digite /showall 1 no chat para ver os mais longe.
-
 Predict where the other tees are
 == Prever onde os outros tees estão
 
@@ -3979,12 +3961,6 @@ Messages already in your language are not changed.
 
 Smoke, blood, sparks, skid marks and damage numbers.
 == Fumaça, sangue, faíscas, derrapagem e números de dano.
-
-Only the ones you cannot see, with the distance in tiles.
-== Só os que você não está vendo, com a distância em blocos.
-
-Type /showall 1 in the chat to see farther ones.
-== Digite /showall 1 no chat para ver os mais longe.
 
 Your tee
 == Seu tee

@@ -100,9 +100,7 @@ class CHud : public CComponent
 
 	void RenderGameTimer();
 	void RenderPauseNotification();
-	void RenderSaguasLastAlive();
 	void RenderSaguasProgress();
-	void RenderSaguasFrozen();
 	void RenderSaguasPractice();
 	void RenderSuddenDeath();
 

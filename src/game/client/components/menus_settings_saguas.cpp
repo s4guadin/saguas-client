@@ -642,7 +642,7 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 	{
 		const char *m_pName;
 		int m_Value;
-	} s_aPresets[] = {{"4:3", 75}, {"16:10", 90}, {"16:9", 100}, {"21:9", 133}};
+	} s_aPresets[] = {{"5:4", 70}, {"4:3", 75}, {"16:10", 90}, {"16:9", 100}, {"21:9", 133}};
 	constexpr int NumPresets = std::size(s_aPresets);
 	static CButtonContainer s_aPresetButtons[NumPresets];
 	CUIRect Row = SaguasRow(&Card);
@@ -676,20 +676,8 @@ void CMenus::RenderSettingsSaguasHud(CUIRect &MainView)
 	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Map progress"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("A percentage at the side of the screen, above the eye."));
 
-	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Spectators"));
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT, Localize("Spectators"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));
-
-	const bool FrozenIndicator = g_Config.m_SgFrozenIndicator != 0;
-	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + (FrozenIndicator ? SLIDER_HEIGHT + NOTE_HEIGHT : 0.0f), Localize("Frozen tees nearby"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicator, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show them at the edge of the screen"), &g_Config.m_SgFrozenIndicator, true, Localize("Only the ones you cannot see, with the distance in tiles."));
-	if(FrozenIndicator)
-	{
-		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgFrozenIndicatorRange, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Distance"), &g_Config.m_SgFrozenIndicatorRange, 20, 200, Localize(" tiles"));
-		SaguasNote(Ui(), TextRender(), &Card, Localize("Type /showall 1 in the chat to see farther ones."));
-	}
-
-	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT, Localize("Team"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLastAlive, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Warn on screen when you are the last one alive"), &g_Config.m_SgLastAlive, true, Localize("Shows up when everybody else in your team is frozen."));
 	Columns.End();
 }
 
