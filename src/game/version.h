@@ -12,6 +12,9 @@ extern const char *GIT_SHORTREV_HASH;
 #endif
 #define GAME_RELEASE_VERSION STRINGIFY(GAME_RELEASE_VERSION_INTERNAL)
 
+// saguas: version of the client, the same as on the site. Raise it with every release.
+#define SAGUAS_VERSION "1.3.0"
+
 // teeworlds
 #define CLIENT_VERSION7 0x0705
 // For compatibility with DDNet client 15.8 and older we need to include the prefix `0.6` in the version string

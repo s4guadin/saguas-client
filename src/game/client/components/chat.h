@@ -177,6 +177,7 @@ public:
 	bool IsActive() const { return m_Mode != MODE_NONE; }
 	int AddLine(int ClientId, int Team, const char *pLine, const std::optional<ColorRGBA> &CustomColor = std::nullopt, const char *pCustomName = nullptr);
 	int AddTwitchLine(const char *pLine);
+	int AddSaguasLine(const char *pLine);
 	void SetLineTranslation(int LineId, const char *pOriginal, const char *pTranslation);
 	void EnableMode(int Team);
 	void DisableMode();

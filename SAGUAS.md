@@ -23,7 +23,7 @@ As opções ficam em **Configurações → Saguas**, divididas em quatro categor
 - **Voz:** chat de voz por salas, com tecla para falar ou ativação por voz.
 - **Música:** player que mostra e controla a música que está tocando no Windows. Dá para compartilhar a música com outros usuários do client.
 - **Tradução:** traduz as mensagens recebidas e, se quiser, as suas antes de enviar.
-- **Alertas:** avisos quando o jogo está em segundo plano e resposta automática quando você está ausente.
+- **Alertas:** avisos quando o jogo está em segundo plano e resposta automática quando você está ausente. Também mostra no chat as novidades enviadas pela equipe do Saguas, e dá para desligar.
 - **Twitch:** canal, avatar e notificações do chat com som.
 
 ## Perfil
@@ -46,6 +46,7 @@ Alguns recursos usam a internet além do servidor do jogo:
 
 - Voz, música compartilhada e lista de usuários do Saguas passam por servidores MQTT públicos.
 - A tradução envia o texto das mensagens ao Google ou, se ele recusar, ao servidor do Saguas.
+- Durante o jogo, o client pergunta ao servidor do Saguas uma vez por minuto se há novidades.
 
 As opções de cada um ficam nas páginas acima.
 

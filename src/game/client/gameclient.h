@@ -70,6 +70,7 @@
 #include "components/saguas_kog.h"
 #include "components/saguas_mapstats.h"
 #include "components/saguas_media.h"
+#include "components/saguas_messages.h"
 #include "components/saguas_music.h"
 #include "components/saguas_practice.h"
 #include "components/saguas_presence.h"
@@ -208,6 +209,7 @@ public:
 	CSaguasKog m_SaguasKogAccount{false}; // profile of the logged in player
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
+	CSaguasMessages m_SaguasMessages;
 	CSaguasMusic m_SaguasMusic;
 	CSaguasPractice m_SaguasPractice;
 	CSaguasPresence m_SaguasPresence;

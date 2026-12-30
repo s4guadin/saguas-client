@@ -710,6 +710,9 @@ void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertFlash, SaguasRow(&Card), Localize("Flash taskbar"), &g_Config.m_SgAlertFlash);
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAlertDesktop, SaguasRow(&Card), Localize("Desktop notification"), &g_Config.m_SgAlertDesktop);
 
+	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT, Localize("SAGUAS messages"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMessages, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show SAGUAS messages in the chat"), &g_Config.m_SgMessages, true, Localize("News of the client. Only you see them, not the server."));
+
 	const bool AutoReply = g_Config.m_SgAfkAutoReply != 0;
 	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 2.0f * ROW_HEIGHT + (AutoReply ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("AFK and return"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAfkNotifyOnReturn, SaguasRow(&Card), Localize("Notify in chat when returning if someone tagged you"), &g_Config.m_SgAfkNotifyOnReturn);

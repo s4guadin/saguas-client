@@ -91,6 +91,8 @@ MACRO_CONFIG_INT(SgAutoVoteNoMapProgress, sg_auto_vote_no_map_progress, 20, 5, 1
 MACRO_CONFIG_INT(SgFinishName, sg_finish_name, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Change your name close to the finish line")
 MACRO_CONFIG_STR(SgFinishNameText, sg_finish_name_text, 16, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Name used close to the finish line")
 MACRO_CONFIG_INT(SgFinishNameDistance, sg_finish_name_distance, 25, 3, 120, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Distance in tiles that counts as close to the finish line")
+MACRO_CONFIG_INT(SgMessages, sg_messages, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show messages of the SAGUAS team in the chat")
+MACRO_CONFIG_INT(SgMessagesLast, sg_messages_last, 0, 0, 0, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of the last SAGUAS message that was shown")
 MACRO_CONFIG_INT(SgAlertSound, sg_alert_sound, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Play a sound for background alerts")
 MACRO_CONFIG_INT(SgAlertFlash, sg_alert_flash, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Flash the taskbar for background alerts")
 MACRO_CONFIG_INT(SgAlertDesktop, sg_alert_desktop, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show a desktop notification for background alerts")

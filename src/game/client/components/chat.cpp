@@ -22,6 +22,7 @@
 
 #include <game/client/animstate.h>
 #include <game/client/components/censor.h>
+#include <game/client/components/menus_style.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/skins.h>
 #include <game/client/components/sounds.h>
@@ -992,6 +993,11 @@ int CChat::AddLine(int ClientId, int Team, const char *pLine, const std::optiona
 int CChat::AddTwitchLine(const char *pLine)
 {
 	return AddLine(CLIENT_MSG, 0, pLine, ColorRGBA(0.55f, 0.72f, 1.0f, 1.0f), "");
+}
+
+int CChat::AddSaguasLine(const char *pLine)
+{
+	return AddLine(CLIENT_MSG, 0, pLine, MenuStyle::Warning, "");
 }
 
 namespace

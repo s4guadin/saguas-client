@@ -4009,3 +4009,12 @@ Difference
 
 Attempt
 == Tentativa
+
+SAGUAS messages
+== Mensagens do SAGUAS
+
+Show SAGUAS messages in the chat
+== Mostrar mensagens do SAGUAS no chat
+
+News of the client. Only you see them, not the server.
+== Novidades do client. Só você vê, o servidor não.

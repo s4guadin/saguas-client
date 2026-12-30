@@ -154,6 +154,7 @@ void CGameClient::OnConsoleInit()
 					      &m_SaguasKog,
 					      &m_SaguasKogAccount,
 					      &m_SaguasMedia,
+					      &m_SaguasMessages,
 					      &m_SaguasMusic,
 					      &m_SaguasPractice,
 					      &m_SaguasPresence,

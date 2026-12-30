@@ -2763,6 +2763,8 @@ if(CLIENT)
     components/saguas_media.cpp
     components/saguas_media.h
     components/saguas_media_winrt.h
+    components/saguas_messages.cpp
+    components/saguas_messages.h
     components/saguas_mqtt.cpp
     components/saguas_mqtt.h
     components/saguas_music.cpp
