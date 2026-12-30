@@ -522,51 +522,24 @@ void CHud::RenderSaguasPractice()
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
-// saguas: how far you are on the map, with a mark at the best of the session.
+// saguas: how far you are on the map, above the spectator count.
 void CHud::RenderSaguasProgress()
 {
 	const CSaguasProgress &Progress = GameClient()->m_SaguasProgress;
 	if(!Progress.Visible())
 		return;
 
-	const CSaguasProgress::SBest Best = Progress.Best();
-	const float FontSize = 6.0f;
-	const float BarWidth = 90.0f;
-	const float BarHeight = 3.0f;
-	const float X = (m_Width - BarWidth) / 2.0f;
-	const float Y = 16.0f;
-
-	Graphics()->DrawRect(X, Y, BarWidth, BarHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f), IGraphics::CORNER_ALL, BarHeight / 2.0f);
-	const float Filled = BarWidth * Progress.Progress();
-	if(Filled > 0.5f)
-		Graphics()->DrawRect(X, Y, std::max(Filled, BarHeight), BarHeight, MenuStyle::Success, IGraphics::CORNER_ALL, BarHeight / 2.0f);
-	if(Best.m_Progress > 0.0f)
-		Graphics()->DrawRect(X + (BarWidth - 1.0f) * Best.m_Progress, Y - 1.5f, 1.0f, BarHeight + 3.0f, MenuStyle::Link, IGraphics::CORNER_NONE, 0.0f);
-
 	// Rounded down: 100% only at the finish line.
-	char aBuf[64];
+	char aBuf[16];
 	str_format(aBuf, sizeof(aBuf), "%d%%", (int)(Progress.Progress() * 100.0f));
-	const float TextY = Y + (BarHeight - FontSize) / 2.0f - 0.5f;
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-	TextRender()->Text(X - 4.0f - TextRender()->TextWidth(FontSize, aBuf), TextY, FontSize, aBuf);
 
-	if(Best.m_TimeMs >= 0)
-	{
-		char aTime[32];
-		str_time(Best.m_TimeMs / 10, ETimeFormat::HOURS_CENTISECS, aTime, sizeof(aTime));
-		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Best"), aTime);
-	}
-	else if(Best.m_Progress >= 0.01f)
-	{
-		str_format(aBuf, sizeof(aBuf), "%s: %d%%", Localize("Best"), (int)(Best.m_Progress * 100.0f));
-	}
-	else
-	{
-		aBuf[0] = '\0';
-	}
-	TextRender()->TextColor(MenuStyle::Link);
-	TextRender()->Text(X + BarWidth + 4.0f, TextY, FontSize, aBuf);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	const float FontSize = 6.0f;
+	const float BoxHeight = 14.0f;
+	const float BoxWidth = 7.0f + TextRender()->TextWidth(FontSize, aBuf);
+	const float X = m_Width - BoxWidth;
+	const float Y = m_SpectatorCountTop - 1.0f - BoxHeight;
+	Graphics()->DrawRect(X, Y, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
+	TextRender()->Text(X + 4.0f, Y + BoxHeight / 3.0f, FontSize, aBuf, -1.0f);
 }
 
 // saguas: frozen tees outside of the screen, drawn at its edge in their direction.
@@ -1452,6 +1425,27 @@ std::vector<int> CHud::FindSpectators(int Count, bool *pCertain) const
 
 void CHud::RenderSpectatorCount()
 {
+	const float BoxHeight = 14.f;
+	float StartY = 285.0f - BoxHeight - 4; // 4 units distance to the next display;
+	if(g_Config.m_ClShowhudPlayerPosition || g_Config.m_ClShowhudPlayerSpeed || g_Config.m_ClShowhudPlayerAngle)
+	{
+		StartY -= 4;
+	}
+	StartY -= GetMovementInformationBoxHeight();
+
+	if(g_Config.m_ClShowhudScore)
+	{
+		StartY -= 56;
+	}
+
+	if(g_Config.m_ClShowhudDummyActions && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER) && Client()->DummyConnected())
+	{
+		StartY = StartY - 29.0f - 4; // dummy actions height and padding
+	}
+
+	// saguas: the map progress goes above, and takes this place while nobody watches.
+	m_SpectatorCountTop = StartY + BoxHeight + 1.0f;
+
 	if(!g_Config.m_ClShowhudSpectatorCount)
 	{
 		return;
@@ -1496,27 +1490,9 @@ void CHud::RenderSpectatorCount()
 	str_format(aBuf, sizeof(aBuf), "%d", Count);
 
 	const float Fontsize = 6.0f;
-	const float BoxHeight = 14.f;
 	const float BoxWidth = 13.f + TextRender()->TextWidth(Fontsize, aBuf);
 
 	float StartX = m_Width - BoxWidth;
-	float StartY = 285.0f - BoxHeight - 4; // 4 units distance to the next display;
-	if(g_Config.m_ClShowhudPlayerPosition || g_Config.m_ClShowhudPlayerSpeed || g_Config.m_ClShowhudPlayerAngle)
-	{
-		StartY -= 4;
-	}
-	StartY -= GetMovementInformationBoxHeight();
-
-	if(g_Config.m_ClShowhudScore)
-	{
-		StartY -= 56;
-	}
-
-	if(g_Config.m_ClShowhudDummyActions && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER) && Client()->DummyConnected())
-	{
-		StartY = StartY - 29.0f - 4; // dummy actions height and padding
-	}
-
 	if(g_Config.m_SgSpectatorNames)
 	{
 		bool Certain;
@@ -1562,6 +1538,7 @@ void CHud::RenderSpectatorCount()
 		}
 	}
 
+	m_SpectatorCountTop = StartY;
 	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
 
 	float y = StartY + BoxHeight / 3;

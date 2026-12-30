@@ -674,7 +674,7 @@ void CMenus::RenderSettingsSaguasHud(CUIRect &MainView)
 {
 	CSaguasColumns Columns(&MainView);
 	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Map progress"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("The mark on the bar is your best of this session."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgMapProgress, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show how far you are from the finish"), &g_Config.m_SgMapProgress, true, Localize("A percentage at the side of the screen, above the eye."));
 
 	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Spectators"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgSpectatorNames, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Show who is watching you"), &g_Config.m_SgSpectatorNames, g_Config.m_ClShowhudSpectatorCount != 0, Localize("Names below the eye. A ? marks players who may be watching."));

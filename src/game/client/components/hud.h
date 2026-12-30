@@ -80,6 +80,7 @@ class CHud : public CComponent
 	void RenderPlayerState(int ClientId);
 
 	int m_LastSpectatorCountTick;
+	float m_SpectatorCountTop = 0.0f;
 	void RenderSpectatorCount();
 	std::vector<int> FindSpectators(int Count, bool *pCertain) const;
 	void RenderDummyActions();

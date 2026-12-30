@@ -188,12 +188,6 @@ int CSaguasProgress::DistanceAt(vec2 Pos) const
 	return Best;
 }
 
-CSaguasProgress::SBest CSaguasProgress::Best() const
-{
-	const auto It = m_Bests.find(GameClient()->Map()->BaseName());
-	return It == m_Bests.end() ? SBest() : It->second;
-}
-
 bool CSaguasProgress::Visible() const
 {
 	return m_Available && g_Config.m_SgMapProgress != 0;
@@ -218,26 +212,4 @@ void CSaguasProgress::OnNewSnapshot()
 	if(Distance >= 0)
 		m_Progress = std::clamp(1.0f - (float)Distance / (float)m_StartDistance, 0.0f, 1.0f);
 	m_Available = true;
-
-	// Only runs count: not before the start, not with the server's /practice.
-	const auto &Character = Snap.m_aCharacters[Snap.m_LocalClientId];
-	const bool ServerPractice = Character.m_HasExtendedDisplayInfo && (Character.m_ExtendedData.m_Flags & CHARACTERFLAG_PRACTICE_MODE) != 0;
-	if(Distance >= 0 && GameClient()->LastRaceTick() >= 0 && !ServerPractice)
-	{
-		SBest &Best = m_Bests[GameClient()->Map()->BaseName()];
-		Best.m_Progress = std::max(Best.m_Progress, m_Progress);
-	}
-}
-
-void CSaguasProgress::OnMessage(int MsgType, void *pRawMsg)
-{
-	if(MsgType != NETMSGTYPE_SV_RACEFINISH || Client()->State() != IClient::STATE_ONLINE || GameClient()->m_SuppressEvents)
-		return;
-	const CNetMsg_Sv_RaceFinish *pMsg = (const CNetMsg_Sv_RaceFinish *)pRawMsg;
-	if(pMsg->m_ClientId != GameClient()->m_Snap.m_LocalClientId || pMsg->m_Time <= 0)
-		return;
-	SBest &Best = m_Bests[GameClient()->Map()->BaseName()];
-	Best.m_Progress = 1.0f;
-	if(Best.m_TimeMs < 0 || pMsg->m_Time < Best.m_TimeMs)
-		Best.m_TimeMs = pMsg->m_Time;
 }

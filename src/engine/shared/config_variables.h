@@ -78,7 +78,7 @@ MACRO_CONFIG_INT(SgAlertUnfreeze, sg_alert_unfreeze, 0, 0, 1, CFGFLAG_CLIENT | C
 MACRO_CONFIG_INT(SgAlertMoved, sg_alert_moved, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Notify when moved or the block changes while the game is in the background")
 MACRO_CONFIG_INT(SgFrozenIndicator, sg_frozen_indicator, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show frozen tees outside of the screen at its edge")
 MACRO_CONFIG_INT(SgFrozenIndicatorRange, sg_frozen_indicator_range, 60, 20, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Distance in tiles up to which frozen tees are shown at the edge of the screen")
-MACRO_CONFIG_INT(SgMapProgress, sg_map_progress, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show how far you are on the map and your best of the session")
+MACRO_CONFIG_INT(SgMapProgress, sg_map_progress, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show how far you are on the map as a percentage")
 MACRO_CONFIG_INT(SgLastAlive, sg_last_alive, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show a warning when you are the last one alive in your team")
 MACRO_CONFIG_INT(SgPerformance, sg_performance, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Turn off particles and effects for more FPS")
 MACRO_CONFIG_INT(SgPerformanceKeepExplosions, sg_performance_keep_explosions, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Keep explosion and hammer particles in performance mode")
