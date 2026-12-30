@@ -301,6 +301,11 @@ private:
 
 	static std::function<bool(int, int, int, int)> GetScoreComparator(bool TimeScore, bool ReceivedMillisecondFinishTimes, bool Race7);
 
+	// saguas: 1 shows the tees where they are predicted, 0 where the server has
+	// them. Moves between the two when you get frozen and unfrozen.
+	float m_SaguasFreezeMix = 1.0f;
+	void UpdateSaguasFreezeMix();
+
 	// only used in OnPredict
 	vec2 m_aLastPos[MAX_CLIENTS];
 	bool m_aLastActive[MAX_CLIENTS];
@@ -562,6 +567,8 @@ public:
 		bool m_IsPredictedLocal;
 		int64_t m_aSmoothStart[2];
 		int64_t m_aSmoothLen[2];
+		// saguas: what is left to correct after a wrong guess (sg_antiping_improved)
+		vec2 m_AntiPingOffset;
 		vec2 m_aPredPos[200];
 		int m_aPredTick[200];
 		// saguas: the hook of the same predicted ticks, so the rendered hook can

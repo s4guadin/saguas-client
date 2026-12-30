@@ -745,6 +745,18 @@ void CMenus::RenderSettingsSaguasInputs(CUIRect &MainView)
 		SaguasToggleRow(Ui(), TextRender(), pOthers, SaguasRow(&Card), Localize("Predict other tees"), pOthers);
 	}
 
+	const bool AntiPing = g_Config.m_ClAntiPing != 0;
+	const bool Improved = AntiPing && g_Config.m_SgAntiPingImproved != 0;
+	Card = SaguasCard(Ui(), TextRender(), &MainView, ROW_HEIGHT + 30.0f + (Improved ? SLIDER_HEIGHT : 0.0f), Localize("AntiPing"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_ClAntiPing, SaguasRow(&Card), Localize("Predict where the other tees are"), &g_Config.m_ClAntiPing);
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImproved, SaguasRow(&Card, 30.0f), Localize("Hide the jumps of a wrong prediction"), &g_Config.m_SgAntiPingImproved, AntiPing, Localize("The other tees slide to the right place instead of jumping there."));
+	if(Improved)
+		SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgAntiPingImprovedTime, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Time to slide (more is smoother, less is more exact)"), &g_Config.m_SgAntiPingImprovedTime, 10, 200, " ms");
+
+	Card = SaguasCard(Ui(), TextRender(), &MainView, 2.0f * 30.0f, Localize("While you are frozen"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealSelf, SaguasRow(&Card, 30.0f), Localize("Show your real position"), &g_Config.m_SgFreezeRealSelf, true, Localize("No prediction until just before you can move again."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFreezeRealOthers, SaguasRow(&Card, 30.0f), Localize("Show the real position of the others"), &g_Config.m_SgFreezeRealOthers, AntiPing, Localize("Pauses AntiPing while you cannot move."));
+
 	const bool FinishName = g_Config.m_SgFinishName != 0;
 	Card = SaguasCard(Ui(), TextRender(), &MainView, 30.0f + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFinishName, SaguasRow(&Card, 30.0f), Localize("Change name near the finish"), &g_Config.m_SgFinishName, true, Localize("The old name comes back once you are far from the finish again."));

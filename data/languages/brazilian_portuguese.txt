@@ -3911,3 +3911,30 @@ Show them at the edge of the screen
 Only the ones you cannot see, with the distance in tiles. Type /showall 1 in the chat to see farther ones.
 == Só os que você não está vendo, com a distância em blocos. Digite /showall 1 no chat para ver os mais longe.
 
+Predict where the other tees are
+== Prever onde os outros tees estão
+
+Hide the jumps of a wrong prediction
+== Esconder os trancos quando a previsão erra
+
+The other tees slide to the right place instead of jumping there.
+== Os outros tees deslizam até o lugar certo em vez de pular.
+
+Time to slide (more is smoother, less is more exact)
+== Tempo do deslize (mais = suave, menos = exato)
+
+While you are frozen
+== Enquanto você está congelado
+
+Show your real position
+== Mostrar sua posição real
+
+No prediction until just before you can move again.
+== Sem previsão até pouco antes de você poder se mexer.
+
+Show the real position of the others
+== Mostrar a posição real dos outros
+
+Pauses AntiPing while you cannot move.
+== Pausa o AntiPing enquanto você não pode se mexer.
+

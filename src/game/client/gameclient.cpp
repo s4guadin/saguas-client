@@ -84,6 +84,7 @@
 
 #include <chrono>
 #include <limits>
+#include <optional>
 
 using namespace std::chrono_literals;
 
@@ -644,6 +645,7 @@ void CGameClient::OnReset()
 	m_EditorMovementDelay = 5;
 
 	m_PredictedTick = -1;
+	m_SaguasFreezeMix = 1.0f;
 	std::fill(std::begin(m_aLastNewPredictedTick), std::end(m_aLastNewPredictedTick), -1);
 
 	m_LastRoundStartTick = -1;
@@ -2692,6 +2694,16 @@ void CGameClient::OnPredict()
 	for(int i = 0; i < MAX_CLIENTS; i++)
 		aBeforeRender[i] = GetSmoothPos(i);
 
+	// saguas: what was predicted last time for the last predicted tick
+	std::optional<vec2> aSaguasLastPred[MAX_CLIENTS];
+	const int SaguasLastTick = m_PredictedTick;
+	if(g_Config.m_SgAntiPingImproved && AntiPingPlayers() && SaguasLastTick > 0)
+	{
+		for(int i = 0; i < MAX_CLIENTS; i++)
+			if(m_aLastActive[i] && m_aClients[i].m_aPredTick[SaguasLastTick % 200] == SaguasLastTick)
+				aSaguasLastPred[i] = m_aClients[i].m_aPredPos[SaguasLastTick % 200];
+	}
+
 	// init
 	bool Dummy = g_Config.m_ClDummy ^ m_IsDummySwapping;
 
@@ -2882,6 +2894,22 @@ void CGameClient::OnPredict()
 
 		if(Tick <= FinalTickRegular)
 			HandlePredictedEvents(Tick);
+	}
+
+	// saguas: the same tick was predicted again with newer data. If the result is
+	// different the guess was wrong, and the difference is the jump you would see.
+	// It is added to an offset instead, which fades out while drawing.
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		vec2 &Offset = m_aClients[i].m_AntiPingOffset;
+		if(!aSaguasLastPred[i] || !m_Snap.m_aCharacters[i].m_Active)
+		{
+			Offset = vec2(0.0f, 0.0f);
+			continue;
+		}
+		Offset += *aSaguasLastPred[i] - m_aClients[i].m_aPredPos[SaguasLastTick % 200];
+		if(length(Offset) > 300.0f) // teleported
+			Offset = vec2(0.0f, 0.0f);
 	}
 
 	// detect mispredictions of other players and make corrections smoother when possible
@@ -3195,6 +3223,7 @@ void CGameClient::CClientData::Reset()
 	m_IsPredictedLocal = false;
 	std::fill(std::begin(m_aSmoothStart), std::end(m_aSmoothStart), 0);
 	std::fill(std::begin(m_aSmoothLen), std::end(m_aSmoothLen), 0);
+	m_AntiPingOffset = vec2(0.0f, 0.0f);
 	std::fill(std::begin(m_aPredPos), std::end(m_aPredPos), vec2(0.0f, 0.0f));
 	std::fill(std::begin(m_aPredTick), std::end(m_aPredTick), 0);
 	std::fill(std::begin(m_aPredHookPos), std::end(m_aPredHookPos), vec2(0.0f, 0.0f));
@@ -3918,8 +3947,29 @@ void CGameClient::UpdateSpectatorCursor()
 	m_CursorInfo.m_WorldTarget = m_CursorInfo.m_Position + (m_CursorInfo.m_Target - TargetCameraOffset) * Zoom + TargetCameraOffset;
 }
 
+void CGameClient::UpdateSaguasFreezeMix()
+{
+	constexpr float SECONDS_TO_REAL = 0.3f;
+	constexpr float SECONDS_TO_PREDICTED = 0.15f;
+
+	CCharacter *pChar = m_PredictedWorld.GetCharacterById(m_Snap.m_LocalClientId);
+	const bool Playing = pChar && Predict() && !m_SaguasPractice.IsActive();
+	if(!Playing)
+	{
+		m_SaguasFreezeMix = 1.0f;
+		return;
+	}
+	// Back at the prediction by the time you can move again.
+	const bool Real = pChar->Core()->m_DeepFrozen || pChar->m_FreezeTime > SECONDS_TO_PREDICTED * Client()->GameTickSpeed() + 2;
+	const float Step = Client()->RenderFrameTime() / (Real ? -SECONDS_TO_REAL : SECONDS_TO_PREDICTED);
+	m_SaguasFreezeMix = std::clamp(m_SaguasFreezeMix + Step, 0.0f, 1.0f);
+}
+
 void CGameClient::UpdateRenderedCharacters()
 {
+	UpdateSaguasFreezeMix();
+	const float AntiPingOffsetLeft = std::exp(-Client()->RenderFrameTime() * 1000.0f / g_Config.m_SgAntiPingImprovedTime);
+
 	// saguas: input prediction offset
 	SaguasInputs::UpdateJitter(*this);
 	const int FastInputRegularTick = Client()->PredGameTick(g_Config.m_ClDummy);
@@ -3935,6 +3985,7 @@ void CGameClient::UpdateRenderedCharacters()
 		m_aClients[i].m_IsPredicted = false;
 		m_aClients[i].m_IsPredictedLocal = false;
 		m_aClients[i].m_RenderHookValid = false;
+		m_aClients[i].m_AntiPingOffset *= AntiPingOffsetLeft;
 		vec2 UnpredPos = mix(
 			vec2(m_Snap.m_aCharacters[i].m_Prev.m_X, m_Snap.m_aCharacters[i].m_Prev.m_Y),
 			vec2(m_Snap.m_aCharacters[i].m_Cur.m_X, m_Snap.m_aCharacters[i].m_Cur.m_Y),
@@ -3946,6 +3997,10 @@ void CGameClient::UpdateRenderedCharacters()
 		bool AntiPingPlayer = AntiPingPlayers() == 1 || (AntiPingPlayers() >= 2 && (IsDummy || (pChar && pChar->IsInterfering())));
 		// saguas: in fast practice every tee comes from the local world
 		const bool PracticeTee = m_SaguasPractice.IsActive();
+		// saguas: while you are frozen, the server's position can be more useful
+		const bool FreezeReal = !PracticeTee && !IsDummy && (i == m_Snap.m_LocalClientId ? g_Config.m_SgFreezeRealSelf : g_Config.m_SgFreezeRealOthers) != 0;
+		if(FreezeReal && i != m_Snap.m_LocalClientId && m_SaguasFreezeMix <= 0.0f)
+			AntiPingPlayer = false;
 		if((PracticeTee || (Predict() && (i == m_Snap.m_LocalClientId || (AntiPingPlayer && !IsOtherTeam(i))))) && pChar)
 		{
 			m_aClients[i].m_Predicted.Write(&m_aClients[i].m_RenderCur);
@@ -4050,9 +4105,13 @@ void CGameClient::UpdateRenderedCharacters()
 				m_aClients[i].m_RenderPrev.m_Angle = m_Snap.m_aCharacters[i].m_Prev.m_Angle;
 				m_aClients[i].m_RenderCur.m_Angle = m_Snap.m_aCharacters[i].m_Cur.m_Angle;
 
-				if(g_Config.m_ClAntiPingSmooth)
+				if(g_Config.m_SgAntiPingImproved)
+					Pos += m_aClients[i].m_AntiPingOffset;
+				else if(g_Config.m_ClAntiPingSmooth)
 					Pos = GetSmoothPos(i);
 			}
+			if(FreezeReal)
+				Pos = mix(UnpredPos, Pos, m_SaguasFreezeMix);
 		}
 		m_aClients[i].m_RenderPos = Pos;
 		if(Predict() && i == m_Snap.m_LocalClientId)
