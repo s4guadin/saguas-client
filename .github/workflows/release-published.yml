@@ -1,0 +1,29 @@
+# Brings main to the version that was published, if it is ahead of main.
+name: Versão publicada
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          git fetch -q origin "refs/tags/$TAG:refs/tags/$TAG" || true
+          if git merge-base --is-ancestor "refs/tags/$TAG" HEAD; then echo "already in main"; exit 0; fi
+          if ! git push origin "refs/tags/$TAG^{commit}:refs/heads/main"; then
+            gh issue create --title "$TAG publicada, mas falta juntar com a main" --assignee "$GITHUB_REPOSITORY_OWNER" --body "A main mudou depois que esta versão foi preparada. Os jogadores já recebem a versão, falta só juntar o código."
+          fi

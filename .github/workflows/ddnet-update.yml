@@ -1,0 +1,151 @@
+# Looks for a new DDNet version every day, merges and builds it, and leaves a
+# draft release. Nobody gets it until the owner publishes the draft.
+name: Atualizar com o DDNet
+
+on:
+  schedule:
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: ddnet-update
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      ddnet: ${{ steps.merge.outputs.ddnet }}
+      version: ${{ steps.merge.outputs.version }}
+      commit: ${{ steps.merge.outputs.commit }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: merge
+        run: |
+          set -euo pipefail
+          old=$(sed -nE 's/^#define GAME_RELEASE_VERSION_INTERNAL ([0-9.]+).*/\1/p' src/game/version.h)
+          new=$(git ls-remote --tags --refs https://github.com/ddnet/ddnet | sed -nE 's#.*refs/tags/([0-9]+(\.[0-9]+)+)$#\1#p' | sort -V | tail -1)
+          echo "DDNet: ours $old, newest $new"
+          if [ -z "$old" ] || [ -z "$new" ]; then exit 1; fi
+          if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" = "$old" ]; then exit 0; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -n "$(gh issue list --state all --limit 200 --json title -q ".[] | select(.title | startswith(\"DDNet $new:\")) | .title")" ]; then
+            echo "already handled"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth=1 https://github.com/ddnet/ddnet "refs/tags/$old:refs/tags/$old" "refs/tags/$new:refs/tags/$new"
+          code=0
+          python3 scripts/saguas_ddnet_update.py "$new" > result.txt || code=$?
+          cat result.txt
+          if [ $code = 3 ]; then
+            { echo "O DDNet $new saiu, mas a junção com o SAGUAS precisa de ajuste manual. Nada foi mudado nem publicado."; echo; echo '```'; cat result.txt; echo '```'; } > body.md
+            gh issue create --title "DDNet $new: precisa de ajuste manual" --body-file body.md --assignee "$GITHUB_REPOSITORY_OWNER"
+            exit 0
+          fi
+          [ $code = 0 ]
+          git push -q --force origin "HEAD:refs/heads/ddnet-$new"
+          { echo "ddnet=$new"; echo "version=$(tail -1 result.txt)"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+  # Runs the code of DDNet, so it cannot write to the repository.
+  build:
+    needs: merge
+    if: needs.merge.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The same compiler as the DLLs that the clients already have.
+      WINLIBS_URL: https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.7z
+      WINLIBS_SHA256: db014a73b71907c6c778fd1c938056cddcae9023f89f8dfff7783d9e45baf975
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.merge.outputs.commit }}
+          submodules: true
+          persist-credentials: false
+      - name: Install the compiler
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/winlibs.7z" "$WINLIBS_URL"
+          (cd "$RUNNER_TEMP" && echo "$WINLIBS_SHA256 *winlibs.7z" | sha256sum -c && 7z x -y -bso0 winlibs.7z)
+          # It would be a second manifest next to the one of the client.
+          rm "$RUNNER_TEMP/mingw64/x86_64-w64-mingw32/lib/default-manifest.o"
+          cygpath -w "$RUNNER_TEMP/mingw64/bin" >> "$GITHUB_PATH"
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+      - name: Build
+        run: |
+          set -euo pipefail
+          gcc --version | head -1
+          git fetch -q --depth=1 https://github.com/ddnet/ddnet refs/tags/20.2.1:refs/tags/20.2.1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DPREFER_BUNDLED_LIBS=ON -DDISCORD=ON -DVIDEORECORDER=ON -DVULKAN=OFF -DAUTOUPDATE=OFF -DINFORM_UPDATE=ON -DDOWNLOAD_GTEST=OFF
+          cmake --build build --target DDNet.exe
+      - name: Pack
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o previous.zip "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/SAGUAS-Client-win64.zip"
+          python scripts/saguas_release.py build/DDNet.exe release previous.zip
+      - name: Check that Windows can load the client
+        shell: pwsh
+        run: |
+          Expand-Archive release/SAGUAS-Client-win64.zip check
+          $p = Start-Process check/SAGUAS-Client/DDNet.exe -ArgumentList '"sg_auto_update 0; quit"' -WorkingDirectory check/SAGUAS-Client -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); "still open after 60 seconds, so it was loaded"; exit 0 }
+          "exit code 0x{0:X8}" -f $p.ExitCode
+          # Missing DLL, missing function in a DLL, not a valid program
+          if ($p.ExitCode -in 0xC0000135, 0xC0000139, 0xC000007B, -1073741515, -1073741511, -1073741701) { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  draft:
+    needs: [merge, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DDNET: ${{ needs.merge.outputs.ddnet }}
+      VERSION: ${{ needs.merge.outputs.version }}
+      COMMIT: ${{ needs.merge.outputs.commit }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - run: |
+          set -euo pipefail
+          printf '%s\n' "## Como baixar" "" "Quem já tem o client com atualização automática recebe esta versão sozinho." "" "Para instalar do zero, baixe **SAGUAS-Client-win64.zip**, extraia tudo em uma pasta e abra o \`DDNet.exe\`." "" "## Novidades" "" "- Atualizado para o DDNet $DDNET." > notes.md
+          url=$(gh release create "v$VERSION" --draft --target "$COMMIT" --title "SAGUAS Client $VERSION" --notes-file notes.md release/*)
+          printf '%s\n' "O SAGUAS $VERSION com o DDNet $DDNET está pronto, mas **ninguém recebeu ainda**." "" "1. Abra o [rascunho]($url), baixe o \`SAGUAS-Client-win64.zip\` e jogue um pouco com ele." "2. Se estiver tudo certo, abra o rascunho, clique no lápis e depois em **Publish release**. Todos recebem pela atualização automática." "" "O robô só confere se junta, compila e abre. Ele não joga." > body.md
+          gh issue create --title "DDNet $DDNET: SAGUAS $VERSION pronto para testar" --body-file body.md --assignee "$GITHUB_REPOSITORY_OWNER"
+
+  failed:
+    needs: [merge, build, draft]
+    if: failure() && needs.merge.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DDNET: ${{ needs.merge.outputs.ddnet }}
+    steps:
+      - run: gh issue create --title "DDNet $DDNET: a versão nova falhou" --assignee "$GITHUB_REPOSITORY_OWNER" --body "O código foi juntado no ramo \`ddnet-$DDNET\`, mas não compilou ou não abriu. Nada foi publicado. Detalhes em $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
