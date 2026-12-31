@@ -160,4 +160,5 @@ jobs:
       GH_REPO: ${{ github.repository }}
       DDNET: ${{ needs.merge.outputs.ddnet }}
     steps:
-      - run: gh issue create --title "DDNet $DDNET: a versão nova falhou" --assignee "$GITHUB_REPOSITORY_OWNER" --body "O código foi juntado no ramo \`ddnet-$DDNET\`, mas não compilou ou não abriu. Nada foi publicado. Detalhes em $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - run: |
+          gh issue create --title "DDNet $DDNET: a versão nova falhou" --assignee "$GITHUB_REPOSITORY_OWNER" --body "O código foi juntado no ramo \`ddnet-$DDNET\`, mas não compilou ou não abriu. Nada foi publicado. Detalhes em $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
