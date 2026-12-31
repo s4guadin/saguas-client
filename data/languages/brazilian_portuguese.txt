@@ -3182,11 +3182,11 @@ You were unfrozen!
 You were moved or a block changed!
 == Você foi movido ou um bloco mudou!
 
-[SAGUAS] While tabbed out you were tagged %d times (last: '%s').
-== [SAGUAS] Enquanto tabulado você foi marcado %d vezes (último: '%s').
+While tabbed out you were tagged %d times (last: '%s').
+== Enquanto o jogo estava minimizado, você foi marcado %d vezes (último: '%s').
 
-[SAGUAS] While tabbed out '%s' tagged you.
-== [SAGUAS] Enquanto tabulado '%s' marcou você.
+While tabbed out '%s' tagged you.
+== Enquanto o jogo estava minimizado, '%s' marcou você.
 
 Saguas users
 == Usuários do Saguas

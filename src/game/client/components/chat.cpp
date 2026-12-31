@@ -1308,10 +1308,13 @@ void CChat::OnRender()
 		{
 			char aNotice[192];
 			if(m_TaggedWhileTabbedCount > 1)
-				str_format(aNotice, sizeof(aNotice), Localize("[SAGUAS] While tabbed out you were tagged %d times (last: '%s')."), m_TaggedWhileTabbedCount, m_aLastTaggedPlayer);
+				str_format(aNotice, sizeof(aNotice), Localize("While tabbed out you were tagged %d times (last: '%s')."), m_TaggedWhileTabbedCount, m_aLastTaggedPlayer);
 			else
-				str_format(aNotice, sizeof(aNotice), Localize("[SAGUAS] While tabbed out '%s' tagged you."), m_aLastTaggedPlayer);
-			Echo(aNotice);
+				str_format(aNotice, sizeof(aNotice), Localize("While tabbed out '%s' tagged you."), m_aLastTaggedPlayer);
+			// The prefix is not part of the text: "[" starts a context in the language files.
+			char aLine[208];
+			str_format(aLine, sizeof(aLine), "[SAGUAS] %s", aNotice);
+			Echo(aLine);
 		}
 		m_TaggedWhileTabbed = false;
 		m_TaggedWhileTabbedCount = 0;
