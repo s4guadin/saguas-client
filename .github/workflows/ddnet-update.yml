@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: "17 15 * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: Só testar a compilação da versão atual, sem criar rascunho
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -28,8 +33,14 @@ jobs:
         with:
           ref: main
       - id: merge
+        env:
+          TEST: ${{ inputs.test }}
         run: |
           set -euo pipefail
+          if [ "$TEST" = true ]; then
+            { echo "version=test"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           old=$(sed -nE 's/^#define GAME_RELEASE_VERSION_INTERNAL ([0-9.]+).*/\1/p' src/game/version.h)
           new=$(git ls-remote --tags --refs https://github.com/ddnet/ddnet | sed -nE 's#.*refs/tags/([0-9]+(\.[0-9]+)+)$#\1#p' | sort -V | tail -1)
           echo "DDNet: ours $old, newest $new"
@@ -115,6 +126,7 @@ jobs:
 
   draft:
     needs: [merge, build]
+    if: ${{ !inputs.test }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -139,7 +151,7 @@ jobs:
 
   failed:
     needs: [merge, build, draft]
-    if: failure() && needs.merge.outputs.version != ''
+    if: failure() && !inputs.test && needs.merge.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       issues: write
