@@ -486,7 +486,8 @@ void CMenus::RenderAssetsShop(CUIRect MainView)
 		Item.m_NeedsRefresh = false;
 		if(s_ShopCategory == SHOP_CAT_SKINS)
 		{
-			GameClient()->m_Skins.Refresh([]() {});
+			// Not m_Skins.Refresh: the tees in the game must also get their new textures.
+			GameClient()->RefreshSkins(CSkinDescriptor::FLAG_SIX);
 		}
 		else
 		{
