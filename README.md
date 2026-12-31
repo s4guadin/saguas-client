@@ -2,10 +2,12 @@
 
 Cliente DDNet personalizado, em português, com identidade própria.
 
-- **Jogo:** previsão de input, AntiPing melhorado, opções para Gores e treino rápido.
+- **Jogo:** previsão de input, AntiPing melhorado e opções para Gores.
 - **Aparência:** progresso do mapa, proporção de tela (5:4, 4:3, 16:10, 16:9, 21:9), modo foco e selo.
-- **Comunidade:** chat de voz, música compartilhada, tradução do chat, alertas e Twitch.
+- **Comunidade:** chat de voz, música compartilhada, tradução do chat, alertas, Twitch e divulgação da live.
 - **Perfil:** conquistas com Discord, estatísticas KoG e recordes por mapa.
+
+**Download:** baixe `SAGUAS-Client-win64.zip` na [versão mais recente](https://github.com/s4guadin/saguas-client/releases/latest). Da 1.4.0 em diante, o client se atualiza sozinho.
 
 Lista completa e instruções de build em [SAGUAS.md](SAGUAS.md). O texto abaixo da linha é o original do DDNet.
 
