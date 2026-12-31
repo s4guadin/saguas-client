@@ -5,15 +5,15 @@
 
 // ddnet
 #define GAME_NAME "DDNet"
-#define DDNET_VERSION_NUMBER 20021
+#define DDNET_VERSION_NUMBER 20030
 extern const char *GIT_SHORTREV_HASH;
 #ifndef GAME_RELEASE_VERSION_INTERNAL
-#define GAME_RELEASE_VERSION_INTERNAL 20.2.1
+#define GAME_RELEASE_VERSION_INTERNAL 20.3
 #endif
 #define GAME_RELEASE_VERSION STRINGIFY(GAME_RELEASE_VERSION_INTERNAL)
 
 // saguas: version of the client, the same as on the site. Raise it with every release.
-#define SAGUAS_VERSION "1.4.1"
+#define SAGUAS_VERSION "1.5.0"
 
 // teeworlds
 #define CLIENT_VERSION7 0x0705

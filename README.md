@@ -11,7 +11,7 @@ Cliente DDNet personalizado, em português, com identidade própria.
 
 Lista completa e instruções de build em [SAGUAS.md](SAGUAS.md). O texto abaixo da linha é o original do DDNet.
 
-Base: DDNet 20.2.1 (`176fc2f`). Licença GPLv3.
+Base: DDNet 20.3. Licença GPLv3.
 
 ---
 

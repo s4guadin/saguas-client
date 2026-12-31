@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# The oldest DDNet version that installed clients can have the data of. Do not raise
+# it with DDNet updates, the clients would miss the data files that DDNet changed.
 DDNET_TAG = "20.2.1"
 
 

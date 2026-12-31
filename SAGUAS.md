@@ -1,6 +1,6 @@
 # Saguas Client
 
-Cliente DDNet personalizado, construído sobre o DDNet 20.2.1 (commit `176fc2f`).
+Cliente DDNet personalizado, construído sobre o DDNet 20.3.
 
 As opções ficam em **Configurações → Saguas**, divididas em quatro categorias.
 
