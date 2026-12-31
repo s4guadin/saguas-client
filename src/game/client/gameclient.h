@@ -70,13 +70,14 @@
 #include "components/saguas_kog.h"
 #include "components/saguas_mapstats.h"
 #include "components/saguas_media.h"
+#include "components/saguas_live.h"
 #include "components/saguas_messages.h"
 #include "components/saguas_music.h"
-#include "components/saguas_practice.h"
 #include "components/saguas_presence.h"
 #include "components/saguas_progress.h"
 #include "components/saguas_screen.h"
 #include "components/saguas_twitch.h"
+#include "components/saguas_update.h"
 #include "components/saguas_voice.h"
 #include "components/scoreboard.h"
 #include "components/skins.h"
@@ -209,13 +210,14 @@ public:
 	CSaguasKog m_SaguasKogAccount{false}; // profile of the logged in player
 	CSaguasMapStats m_SaguasMapStats;
 	CSaguasMedia m_SaguasMedia;
+	CSaguasLive m_SaguasLive;
 	CSaguasMessages m_SaguasMessages;
 	CSaguasMusic m_SaguasMusic;
-	CSaguasPractice m_SaguasPractice;
 	CSaguasPresence m_SaguasPresence;
 	CSaguasProgress m_SaguasProgress;
 	CSaguasScreen m_SaguasScreen;
 	CSaguasTwitch m_SaguasTwitch;
+	CSaguasUpdate m_SaguasUpdate;
 	CSaguasVoice m_SaguasVoice;
 	CFreezeBars m_FreezeBars;
 	CItems m_Items;

@@ -756,7 +756,7 @@ void CMenus::RenderAssetsShop(CUIRect MainView)
 
 			CUIRect Card = ListItem.m_Rect;
 			Card.Margin(5.0f, &Card);
-			Card.Draw(CardActive ? MenuStyle::Accent : (CardHot ? MenuStyle::TabHover : MenuStyle::Border), IGraphics::CORNER_ALL, 6.0f);
+			Card.Draw(CardActive ? MenuStyle::AccentBright : (CardHot ? MenuStyle::TabHover : MenuStyle::Border), IGraphics::CORNER_ALL, 6.0f);
 			Card.Margin(1.0f, &Card);
 			Card.Draw(MenuStyle::Surface, IGraphics::CORNER_ALL, 5.0f);
 			Card.Margin(6.0f, &Card);

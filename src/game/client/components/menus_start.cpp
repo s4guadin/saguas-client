@@ -2,6 +2,8 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus_start.h"
 
+#include "menus_style.h"
+
 #include <algorithm>
 
 #include <engine/client/updater.h>
@@ -243,7 +245,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CurVersion.HSplitTop(20.0f, &ConsoleButton, &CurVersion);
 	CurVersion.HSplitTop(5.0f, nullptr, &CurVersion);
 	ConsoleButton.VSplitRight(40.0f, nullptr, &ConsoleButton);
-	Ui()->DoLabel(&CurVersion, GAME_RELEASE_VERSION, 14.0f, TEXTALIGN_MR);
+	Ui()->DoLabel(&CurVersion, "SAGUAS " SAGUAS_VERSION "  |  DDNet " GAME_RELEASE_VERSION, 14.0f, TEXTALIGN_MR);
 
 	static CButtonContainer s_ConsoleButton;
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
@@ -258,6 +260,41 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect VersionUpdate;
 	MainView.HSplitBottom(20.0f, nullptr, &VersionUpdate);
 	VersionUpdate.VMargin(VMargin, &VersionUpdate);
+
+	// saguas: updates of this client
+	const CSaguasUpdate::EState SaguasState = GameClient()->m_SaguasUpdate.State();
+	const bool SaguasUpdateShown = SaguasState >= CSaguasUpdate::EState::DOWNLOADING;
+	if(SaguasUpdateShown)
+	{
+		CUIRect Action;
+		VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &Action);
+		VersionUpdate.VSplitRight(10.0f, &VersionUpdate, nullptr);
+		char aText[128];
+		static CButtonContainer s_SaguasUpdateButton;
+		if(SaguasState == CSaguasUpdate::EState::DOWNLOADING)
+		{
+			str_format(aText, sizeof(aText), Localize("Downloading SAGUAS %s"), GameClient()->m_SaguasUpdate.NewVersion());
+			Ui()->RenderProgressBar(Action, GameClient()->m_SaguasUpdate.Progress() / 100.0f);
+		}
+		else if(SaguasState == CSaguasUpdate::EState::READY)
+		{
+			str_format(aText, sizeof(aText), Localize("SAGUAS %s is ready"), GameClient()->m_SaguasUpdate.NewVersion());
+			if(GameClient()->m_Menus.DoButton_Menu(&s_SaguasUpdateButton, Localize("Restart"), 0, &Action, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, MenuStyle::Accent))
+			{
+				if(GameClient()->Editor()->HasUnsavedData())
+					GameClient()->m_Menus.ShowQuitPopup();
+				else
+					Client()->Restart();
+			}
+		}
+		else
+		{
+			str_format(aText, sizeof(aText), Localize("Could not install SAGUAS %s"), GameClient()->m_SaguasUpdate.NewVersion());
+			if(GameClient()->m_Menus.DoButton_Menu(&s_SaguasUpdateButton, Localize("Download"), 0, &Action, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, MenuStyle::Accent))
+				GameClient()->m_SaguasUpdate.OpenDownloadPage();
+		}
+		Ui()->DoLabel(&VersionUpdate, aText, 14.0f, TEXTALIGN_ML);
+	}
 #if defined(CONF_AUTOUPDATE)
 	CUIRect UpdateButton;
 	VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &UpdateButton);
@@ -316,7 +353,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Ui()->DoLabel(&VersionUpdate, aBuf, 14.0f, TEXTALIGN_ML);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 #elif defined(CONF_INFORM_UPDATE)
-	if(str_comp(Client()->LatestVersion(), "0") != 0)
+	if(!SaguasUpdateShown && str_comp(Client()->LatestVersion(), "0") != 0)
 	{
 		CUIRect DownloadButton;
 		VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &DownloadButton);

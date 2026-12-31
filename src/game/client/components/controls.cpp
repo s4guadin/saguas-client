@@ -55,6 +55,74 @@ void CControls::ResetInput(int Dummy)
 
 	m_aInputDirectionLeft[Dummy] = 0;
 	m_aInputDirectionRight[Dummy] = 0;
+	m_aGores[Dummy].m_Back = false;
+}
+
+int CControls::GoresWeapon(int Dummy)
+{
+	SGores &Gores = m_aGores[Dummy];
+	const CNetObj_PlayerInput &Input = m_aInputData[Dummy];
+	// A weapon chosen by hand ends what was started here.
+	if(Input.m_WantedWeapon != 0 || Input.m_NextWeapon != Gores.m_Next || Input.m_PrevWeapon != Gores.m_Prev)
+	{
+		Gores.m_Weapon = -1;
+		Gores.m_FromGun = false;
+	}
+	// The prediction needs a moment to show a switch that was just made.
+	const int Ticks = Client()->PredGameTick(Dummy) - Gores.m_SwitchTick;
+	if(Gores.m_Weapon >= 0 && Ticks >= 0 && Ticks < Client()->GameTickSpeed() / 2)
+		return Gores.m_Weapon;
+	return GameClient()->m_PredictedChar.m_ActiveWeapon;
+}
+
+void CControls::GoresSwitch(int Dummy, int Weapon)
+{
+	// Next and previous weapon are applied by the server before the shot of the
+	// same input. A directly selected weapon comes later, and the gun would shoot.
+	CNetObj_PlayerInput &Input = m_aInputData[Dummy];
+	int &Counter = Weapon == WEAPON_HAMMER ? Input.m_PrevWeapon : Input.m_NextWeapon;
+	Counter = (Counter + 2) & INPUT_STATE_MASK;
+	Input.m_WantedWeapon = 0;
+
+	SGores &Gores = m_aGores[Dummy];
+	Gores.m_Weapon = Weapon;
+	Gores.m_SwitchTick = Client()->PredGameTick(Dummy);
+	Gores.m_Next = Input.m_NextWeapon;
+	Gores.m_Prev = Input.m_PrevWeapon;
+	Gores.m_FromGun = Weapon == WEAPON_HAMMER;
+}
+
+void CControls::GoresOnFire(int Dummy)
+{
+	if(g_Config.m_SgGores == 0 || GameClient()->m_Snap.m_pLocalCharacter == nullptr || GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+	const auto &aWeapons = GameClient()->m_PredictedChar.m_aWeapons;
+	if(GoresWeapon(Dummy) == WEAPON_GUN && aWeapons[WEAPON_HAMMER].m_Got && aWeapons[WEAPON_GUN].m_Got)
+		GoresSwitch(Dummy, WEAPON_HAMMER);
+	m_aGores[Dummy].m_FireTick = Client()->PredGameTick(Dummy);
+	m_aGores[Dummy].m_Back = false;
+}
+
+void CControls::GoresOnHook(int Dummy)
+{
+	if(g_Config.m_SgGores != 0 && GoresWeapon(Dummy) == WEAPON_HAMMER && m_aGores[Dummy].m_FromGun)
+		m_aGores[Dummy].m_Back = true;
+}
+
+void CControls::GoresOnSnapInput(int Dummy)
+{
+	SGores &Gores = m_aGores[Dummy];
+	if(!Gores.m_Back)
+		return;
+	// The server does not switch while the hammer reloads. It would keep the gun
+	// waiting instead, and the next click could shoot with it.
+	const int Ticks = Client()->PredGameTick(Dummy) - Gores.m_FireTick;
+	const float Reload = GameClient()->m_aTuning[Dummy].m_HammerHitFireDelay / 1000.0f;
+	if(Ticks >= 0 && Ticks < Reload * Client()->GameTickSpeed() + 3)
+		return;
+	Gores.m_Back = false;
+	if(GoresWeapon(Dummy) == WEAPON_HAMMER && Gores.m_FromGun)
+		GoresSwitch(Dummy, WEAPON_GUN);
 }
 
 void CControls::OnPlayerDeath()
@@ -78,6 +146,8 @@ void CControls::ConKeyInputState(IConsole::IResult *pResult, void *pUserData)
 
 	const int Stroke = pResult->GetInteger(0);
 	*pState->m_apVariables[g_Config.m_ClDummy] = Stroke;
+	if(Stroke != 0 && pState->m_apVariables[g_Config.m_ClDummy] == &pState->m_pControls->m_aInputData[g_Config.m_ClDummy].m_Hook)
+		pState->m_pControls->GoresOnHook(g_Config.m_ClDummy);
 
 	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
 		pState->m_pControls->m_aMouseOnAction[g_Config.m_ClDummy] = true;
@@ -92,6 +162,8 @@ void CControls::ConKeyInputCounter(IConsole::IResult *pResult, void *pUserData)
 
 	int *pVariable = pState->m_apVariables[g_Config.m_ClDummy];
 	const int Stroke = pResult->GetInteger(0);
+	if(Stroke != 0 && ((*pVariable) & 1) == 0 && pVariable == &pState->m_pControls->m_aInputData[g_Config.m_ClDummy].m_Fire)
+		pState->m_pControls->GoresOnFire(g_Config.m_ClDummy);
 	if(((*pVariable) & 1) != Stroke)
 	{
 		(*pVariable)++;
@@ -293,6 +365,8 @@ int CControls::SnapInput(int *pData)
 	}
 	else
 	{
+		GoresOnSnapInput(g_Config.m_ClDummy);
+
 		m_aInputData[g_Config.m_ClDummy].m_TargetX = (int)m_aMousePos[g_Config.m_ClDummy].x;
 		m_aInputData[g_Config.m_ClDummy].m_TargetY = (int)m_aMousePos[g_Config.m_ClDummy].y;
 
@@ -438,32 +512,6 @@ void CControls::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
-
-	// saguas: gores mode. The hammer stays a quick tap: as soon as the server
-	// says the swing happened, the weapon you were playing with comes back.
-	if(g_Config.m_SgGores != 0 && GameClient()->m_Snap.m_pLocalCharacter != nullptr && !GameClient()->m_Snap.m_SpecInfo.m_Active)
-	{
-		const int Dummy = g_Config.m_ClDummy;
-		const int Weapon = GameClient()->m_Snap.m_pLocalCharacter->m_Weapon;
-		const int AttackTick = GameClient()->m_Snap.m_pLocalCharacter->m_AttackTick;
-		if(Weapon != WEAPON_HAMMER && Weapon != WEAPON_NINJA)
-		{
-			m_aGoresWeapon[Dummy] = Weapon;
-			m_aGoresAttackTick[Dummy] = AttackTick;
-		}
-		else if(Weapon == WEAPON_HAMMER && m_aGoresWeapon[Dummy] > WEAPON_HAMMER)
-		{
-			if(AttackTick != m_aGoresAttackTick[Dummy])
-			{
-				m_aGoresAttackTick[Dummy] = AttackTick;
-				m_aInputData[Dummy].m_WantedWeapon = m_aGoresWeapon[Dummy] + 1;
-			}
-		}
-		else
-		{
-			m_aGoresAttackTick[Dummy] = AttackTick;
-		}
-	}
 
 	if(g_Config.m_ClAutoswitchWeaponsOutOfAmmo && !GameClient()->m_GameInfo.m_UnlimitedAmmo && GameClient()->m_Snap.m_pLocalCharacter)
 	{

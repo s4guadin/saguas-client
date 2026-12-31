@@ -200,8 +200,7 @@ void CSaguasProgress::OnNewSnapshot()
 	if((g_Config.m_SgMapProgress == 0 && g_Config.m_SgAutoVoteNoMap == 0) || Client()->State() != IClient::STATE_ONLINE)
 		return;
 	const CGameClient::CSnapState &Snap = GameClient()->m_Snap;
-	// Fast practice shows a local world, not your run.
-	if(Snap.m_pLocalCharacter == nullptr || Snap.m_SpecInfo.m_Active || GameClient()->m_SaguasPractice.IsActive())
+	if(Snap.m_pLocalCharacter == nullptr || Snap.m_SpecInfo.m_Active)
 		return;
 	if(!m_Built)
 		BuildDistances();

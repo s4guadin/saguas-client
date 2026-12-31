@@ -507,20 +507,6 @@ void CHud::RenderScoreHud()
 	}
 }
 
-// saguas: says that you are playing a local copy of the world.
-void CHud::RenderSaguasPractice()
-{
-	if(!GameClient()->m_SaguasPractice.IsActive())
-		return;
-
-	const char *pText = Localize("Fast practice - the server does not see this");
-	const float FontSize = 10.0f;
-	const float Width = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
-	TextRender()->TextColor(0.45f, 0.85f, 1.0f, 1.0f);
-	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - Width / 2.0f, 12.0f, FontSize, pText, -1.0f);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-}
-
 // saguas: how far you are on the map, above the spectator count.
 void CHud::RenderSaguasProgress()
 {
@@ -1844,7 +1830,6 @@ void CHud::OnRender()
 			RenderScoreHud();
 		RenderDummyActions();
 		RenderWarmupTimer();
-		RenderSaguasPractice();
 		RenderSaguasProgress();
 		RenderTextInfo();
 		RenderLocalTime((m_Width / 7) * 3);

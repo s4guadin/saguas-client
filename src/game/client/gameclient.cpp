@@ -154,13 +154,14 @@ void CGameClient::OnConsoleInit()
 					      &m_SaguasKog,
 					      &m_SaguasKogAccount,
 					      &m_SaguasMedia,
+					      &m_SaguasLive,
 					      &m_SaguasMessages,
 					      &m_SaguasMusic,
-					      &m_SaguasPractice,
 					      &m_SaguasPresence,
 					      &m_SaguasProgress,
 					      &m_SaguasScreen,
 					      &m_SaguasTwitch,
+					      &m_SaguasUpdate,
 					      &m_SaguasVoice,
 					      &m_Particles.m_RenderExtra,
 					      &m_Particles.m_RenderGeneral,
@@ -548,10 +549,7 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 {
 	if(!Dummy)
 	{
-		const int Size = m_Controls.SnapInput(pData);
-		if(Size != 0)
-			m_SaguasPractice.OnOutgoingInput(pData, Client()->PredGameTick(g_Config.m_ClDummy));
-		return Size;
+		return m_Controls.SnapInput(pData);
 	}
 	if(m_aLocalIds[!g_Config.m_ClDummy] < 0)
 	{
@@ -2709,26 +2707,14 @@ void CGameClient::OnPredict()
 	bool Dummy = g_Config.m_ClDummy ^ m_IsDummySwapping;
 
 	// PredictedEvents are only handled in predicted world, so update them here
-	const bool Practice = m_SaguasPractice.IsActive();
-	if(Practice)
-	{
-		// saguas: fast practice. The local world is not reset to the server
-		// state, it just keeps running with your input.
-		m_SaguasPractice.Advance();
-		m_SaguasPractice.World()->m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
-		m_PredictedWorld.CopyWorld(m_SaguasPractice.World());
-	}
-	else
-	{
-		m_GameWorld.m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
-		m_PredictedWorld.CopyWorld(&m_GameWorld);
+	m_GameWorld.m_PredictedEvents = m_PredictedWorld.m_PredictedEvents;
+	m_PredictedWorld.CopyWorld(&m_GameWorld);
 
-		// don't predict inactive players, or entities from other teams
-		for(int i = 0; i < MAX_CLIENTS; i++)
-			if(CCharacter *pChar = m_PredictedWorld.GetCharacterById(i))
-				if((!m_Snap.m_aCharacters[i].m_Active && pChar->m_SnapTicks > 10) || IsOtherTeam(i))
-					pChar->Destroy();
-	}
+	// don't predict inactive players, or entities from other teams
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		if(CCharacter *pChar = m_PredictedWorld.GetCharacterById(i))
+			if((!m_Snap.m_aCharacters[i].m_Active && pChar->m_SnapTicks > 10) || IsOtherTeam(i))
+				pChar->Destroy();
 
 	CProjectile *pProjNext = nullptr;
 	for(CProjectile *pProj = (CProjectile *)m_PredictedWorld.FindFirst(CGameWorld::ENTTYPE_PROJECTILE); pProj; pProj = pProjNext)
@@ -2744,7 +2730,7 @@ void CGameClient::OnPredict()
 	if(!pLocalChar)
 		return;
 	CCharacter *pDummyChar = nullptr;
-	if(PredictDummy() && !Practice)
+	if(PredictDummy())
 		pDummyChar = m_PredictedWorld.GetCharacterById(m_aLocalIds[!g_Config.m_ClDummy]);
 
 	int PredictionTick = Client()->GetPredictionTick();
@@ -2783,8 +2769,6 @@ void CGameClient::OnPredict()
 
 		// apply inputs and tick
 		CNetObj_PlayerInput *pInputData = (CNetObj_PlayerInput *)Client()->GetInput(Tick, m_IsDummySwapping);
-		if(Practice)
-			pInputData = (CNetObj_PlayerInput *)m_SaguasPractice.InputForTick(Tick);
 		CNetObj_PlayerInput *pDummyInputData = !pDummyChar ? nullptr : (CNetObj_PlayerInput *)Client()->GetInput(Tick, m_IsDummySwapping ^ 1);
 
 		// saguas: use the live input snapshot for over-run prediction ticks
@@ -3954,7 +3938,7 @@ void CGameClient::UpdateSaguasFreezeMix()
 	constexpr float SECONDS_TO_PREDICTED = 0.15f;
 
 	CCharacter *pChar = m_PredictedWorld.GetCharacterById(m_Snap.m_LocalClientId);
-	const bool Playing = pChar && Predict() && !m_SaguasPractice.IsActive();
+	const bool Playing = pChar && Predict();
 	if(!Playing)
 	{
 		m_SaguasFreezeMix = 1.0f;
@@ -3996,13 +3980,11 @@ void CGameClient::UpdateRenderedCharacters()
 		CCharacter *pChar = m_PredictedWorld.GetCharacterById(i);
 		const bool IsDummy = PredictDummy() && i == m_aLocalIds[!g_Config.m_ClDummy];
 		bool AntiPingPlayer = AntiPingPlayers() == 1 || (AntiPingPlayers() >= 2 && (IsDummy || (pChar && pChar->IsInterfering())));
-		// saguas: in fast practice every tee comes from the local world
-		const bool PracticeTee = m_SaguasPractice.IsActive();
 		// saguas: while you are frozen, the server's position can be more useful
-		const bool FreezeReal = !PracticeTee && !IsDummy && (i == m_Snap.m_LocalClientId ? g_Config.m_SgFreezeRealSelf : g_Config.m_SgFreezeRealOthers) != 0;
+		const bool FreezeReal = !IsDummy && (i == m_Snap.m_LocalClientId ? g_Config.m_SgFreezeRealSelf : g_Config.m_SgFreezeRealOthers) != 0;
 		if(FreezeReal && i != m_Snap.m_LocalClientId && m_SaguasFreezeMix <= 0.0f)
 			AntiPingPlayer = false;
-		if((PracticeTee || (Predict() && (i == m_Snap.m_LocalClientId || (AntiPingPlayer && !IsOtherTeam(i))))) && pChar)
+		if(Predict() && (i == m_Snap.m_LocalClientId || (AntiPingPlayer && !IsOtherTeam(i))) && pChar)
 		{
 			m_aClients[i].m_Predicted.Write(&m_aClients[i].m_RenderCur);
 			m_aClients[i].m_PrevPredicted.Write(&m_aClients[i].m_RenderPrev);

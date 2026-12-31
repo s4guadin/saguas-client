@@ -1528,7 +1528,7 @@ void CSaguasMedia::RenderExpanded(const SMediaState &State, float Alpha, float S
 			Graphics()->TextureClear();
 			Graphics()->DrawRect(BarX, BarY, BarWidth, BarHeight, ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f * Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
 			if(Progress > 0.0f)
-				Graphics()->DrawRect(BarX, BarY, BarWidth * Progress, BarHeight, WithAlpha(MenuStyle::Accent, Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
+				Graphics()->DrawRect(BarX, BarY, BarWidth * Progress, BarHeight, WithAlpha(MenuStyle::AccentBright, Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
 		}
 		else
 		{
@@ -1783,7 +1783,7 @@ void CSaguasMedia::RenderPeople(const CUIRect &Island, float Alpha, float Scale,
 		Graphics()->TextureClear();
 		Graphics()->DrawRect(Bar.x, BarY, Bar.w, BarHeight, ColorRGBA(1.0f, 1.0f, 1.0f, 0.12f * Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
 		if(g_Config.m_SgMusicVolume > 0)
-			Graphics()->DrawRect(Bar.x, BarY, std::max(BarHeight, Bar.w * g_Config.m_SgMusicVolume / 100.0f), BarHeight, WithAlpha(MenuStyle::Accent, Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
+			Graphics()->DrawRect(Bar.x, BarY, std::max(BarHeight, Bar.w * g_Config.m_SgMusicVolume / 100.0f), BarHeight, WithAlpha(MenuStyle::AccentBright, Alpha), IGraphics::CORNER_ALL, BarHeight * 0.5f);
 	}
 	else
 	{

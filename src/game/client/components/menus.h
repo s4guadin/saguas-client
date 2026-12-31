@@ -605,7 +605,6 @@ protected:
 	void RenderSettingsSaguasKog(CUIRect &MainView);
 	void RenderSettingsSaguasScreen(CUIRect &MainView);
 	void RenderSettingsSaguasAlerts(CUIRect &MainView);
-	void RenderSettingsSaguasPractice(CUIRect &MainView);
 	void RenderSettingsSaguasFocus(CUIRect &MainView);
 	void RenderSettingsSaguasVoice(CUIRect &MainView);
 	void RenderSettingsSaguasCredits(CUIRect &MainView);

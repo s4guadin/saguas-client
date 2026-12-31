@@ -8,8 +8,7 @@ As opções ficam em **Configurações → Saguas**, divididas em quatro categor
 
 - **Inputs:** previsão de input nos modos Input Saguas, SG1, SG2 e SG3, com ajustes para o seu tee e para os outros.
 - **AntiPing:** AntiPing melhorado, que esconde os pulos dos outros tees, e opção de mostrar a posição real do servidor enquanto você está congelado.
-- **Gores:** volta para a sua arma depois de acertar com o martelo, voto "não" automático em troca de mapa e troca de nome perto da chegada.
-- **Praticar:** treino rápido numa cópia local do mapa, sem afetar o servidor. Use `sg_practice` no console ou numa tecla.
+- **Gores:** com a pistola na mão, o clique bate com o martelo e o gancho volta para a pistola, voto "não" automático em troca de mapa e troca de nome perto da chegada.
 
 ## Aparência
 
@@ -24,13 +23,14 @@ As opções ficam em **Configurações → Saguas**, divididas em quatro categor
 - **Música:** player que mostra e controla a música que está tocando no Windows. Dá para compartilhar a música com outros usuários do client.
 - **Tradução:** traduz as mensagens recebidas e, se quiser, as suas antes de enviar.
 - **Alertas:** avisos quando o jogo está em segundo plano e resposta automática quando você está ausente. Também mostra no chat as novidades enviadas pela equipe do Saguas, e dá para desligar.
-- **Twitch:** canal, avatar e notificações do chat com som.
+- **Twitch:** canal, avatar e notificações do chat com som. Se quiser, avisa no chat geral do servidor enquanto você está ao vivo, com o link do canal.
 
 ## Perfil
 
 - **Conquistas:** login com Discord, conquistas e cargos no servidor do Discord.
 - **KoG:** estatísticas de jogadores no DDNet e no KoG.
 - **Mapas:** histórico e recordes pessoais por mapa.
+- **Atualizações:** o client procura versões novas nas Releases do GitHub, baixa em segundo plano no menu e troca os arquivos; a versão nova abre no próximo início. Dá para desligar em Perfil → Créditos.
 
 ## Outros recursos
 

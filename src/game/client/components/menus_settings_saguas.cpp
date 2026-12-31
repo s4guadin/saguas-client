@@ -21,6 +21,7 @@
 #include <game/client/ui.h>
 #include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
+#include <game/version.h>
 
 #include <algorithm>
 #include <cctype>
@@ -228,7 +229,7 @@ namespace
 		SaguasLabel(pUi, pTextRender, Label, pLabel, 11.5f, TEXTALIGN_ML, LabelColor);
 
 		const float Alpha = Enabled ? 1.0f : 0.4f;
-		const ColorRGBA TrackColor = On ? MenuStyle::Accent : MenuStyle::TextMuted.WithMultipliedAlpha(0.35f);
+		const ColorRGBA TrackColor = On ? MenuStyle::AccentBright : MenuStyle::TextMuted.WithMultipliedAlpha(0.35f);
 		Switch.Draw(TrackColor.WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, SwitchH / 2.0f);
 		CUIRect Knob;
 		Switch.Margin(2.0f, &Knob);
@@ -297,7 +298,7 @@ namespace
 		Track.Draw(MenuStyle::TextMuted.WithMultipliedAlpha(0.35f * Alpha), IGraphics::CORNER_ALL, 2.0f);
 		CUIRect Fill = Track;
 		Fill.w = KnobCenter - Track.x;
-		Fill.Draw(MenuStyle::Accent.WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, 2.0f);
+		Fill.Draw(MenuStyle::AccentBright.WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, 2.0f);
 
 		const float KnobSize = Hovered ? KnobDiameter + 2.0f : KnobDiameter;
 		CUIRect Knob;
@@ -410,7 +411,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		TAB_CREDITS,
 		TAB_ACHIEVEMENTS,
 		TAB_TRANSLATE,
-		TAB_PRACTICE,
+		TAB_REMOVED, // was practice
 		TAB_ANTIPING,
 		TAB_GORES,
 		TAB_HUD,
@@ -439,7 +440,7 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		{FontIcon::HEART, Localize("Credits"), Localize("Created by Saguadin."), &CMenus::RenderSettingsSaguasCredits},
 		{ICON_MEDAL, Localize("Achievements"), Localize("Complete goals on KoG and receive roles on Discord."), &CMenus::RenderSettingsSaguasAchievements},
 		{ICON_LANGUAGE, Localize("Translation"), Localize("Read and write the chat in other languages."), &CMenus::RenderSettingsSaguasTranslate},
-		{FontIcon::ARROWS_ROTATE, Localize("Practice"), Localize("Play a local copy of the world without touching your run."), &CMenus::RenderSettingsSaguasPractice},
+		{nullptr, nullptr, nullptr, nullptr},
 		{FontIcon::NETWORK_WIRED, "AntiPing", Localize("How the other tees are shown despite your ping."), &CMenus::RenderSettingsSaguasAntiPing},
 		{FontIcon::FLAG_CHECKERED, "Gores", Localize("Help during a run: hammer, votes and finish line."), &CMenus::RenderSettingsSaguasGores},
 		{FontIcon::LAYER_GROUP, "HUD", Localize("Information drawn on the screen while you play."), &CMenus::RenderSettingsSaguasHud},
@@ -452,14 +453,14 @@ void CMenus::RenderSettingsSaguas(CUIRect MainView)
 		const char *m_pName;
 		std::vector<int> m_vTabs;
 	} aCategories[] = {
-		{ICON_GAMEPAD, Localize("Game"), {TAB_INPUTS, TAB_ANTIPING, TAB_GORES, TAB_PRACTICE}},
+		{ICON_GAMEPAD, Localize("Game"), {TAB_INPUTS, TAB_ANTIPING, TAB_GORES}},
 		{ICON_DISPLAY, Localize("Appearance"), {TAB_HUD, TAB_SCREEN, TAB_FOCUS, TAB_BADGE}},
 		{FontIcon::COMMENT, Localize("Community"), {TAB_VOICE, TAB_MUSIC, TAB_TRANSLATE, TAB_ALERTS, TAB_TWITCH}},
 		{FontIcon::USER, Localize("Profile"), {TAB_ACHIEVEMENTS, TAB_KOG, TAB_MAPSTATS, TAB_CREDITS}},
 	};
 	constexpr int NumCategories = std::size(aCategories);
 
-	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab >= NUM_TABS)
+	if(g_Config.m_SgSettingsTab < 0 || g_Config.m_SgSettingsTab >= NUM_TABS || g_Config.m_SgSettingsTab == TAB_REMOVED)
 		g_Config.m_SgSettingsTab = TAB_INPUTS;
 	const auto CategoryOf = [&](int Tab) {
 		for(int i = 0; i < NumCategories; i++)
@@ -681,23 +682,6 @@ void CMenus::RenderSettingsSaguasHud(CUIRect &MainView)
 	Columns.End();
 }
 
-void CMenus::RenderSettingsSaguasPractice(CUIRect &MainView)
-{
-	const bool Active = GameClient()->m_SaguasPractice.IsActive();
-
-	CSaguasColumns Columns(&MainView);
-	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), ROW_HEIGHT + TALL_ROW_HEIGHT + NOTE_HEIGHT, Localize("Local world"));
-	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Active ? Localize("Practice is on") : Localize("Practice is off"), 11.5f, TEXTALIGN_ML, Active ? MenuStyle::Success : MenuStyle::TextMuted);
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPracticeCopyPlayers, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Bring the other tees along"), &g_Config.m_SgPracticeCopyPlayers, true, Localize("They stand where they were and you can hook and hammer them."));
-	SaguasNote(Ui(), TextRender(), &Card, Localize("Nothing you do in practice reaches the server, and your tee stays where it was."));
-
-	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), 3.0f * ROW_HEIGHT, Localize("How to use"));
-	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("Console (F1): sg_practice turns it on and off."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
-	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("For a key: bind f9 \"sg_practice\""), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
-	SaguasLabel(Ui(), TextRender(), SaguasRow(&Card), Localize("In the chat, /practice lists the training commands."), 11.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
-	Columns.End();
-}
-
 void CMenus::RenderSettingsSaguasAlerts(CUIRect &MainView)
 {
 	CSaguasColumns Columns(&MainView);
@@ -820,7 +804,7 @@ void CMenus::RenderSettingsSaguasGores(CUIRect &MainView)
 {
 	CSaguasColumns Columns(&MainView);
 	CUIRect Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Hammer"));
-	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Back to your weapon after hammering"), &g_Config.m_SgGores, true, Localize("The weapon comes back as soon as the hit lands."));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgGores, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Hit with the hammer while holding the gun"), &g_Config.m_SgGores, true, Localize("Clicking hits with the hammer. The hook brings the gun back."));
 
 	const bool FinishName = g_Config.m_SgFinishName != 0;
 	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT + (FinishName ? ROW_HEIGHT + SLIDER_HEIGHT : 0.0f), Localize("Finish line"));
@@ -963,6 +947,31 @@ void CMenus::RenderSettingsSaguasTwitch(CUIRect &MainView)
 	static CButtonContainer s_TestSoundButton;
 	if(DoButton_Menu(&s_TestSoundButton, Localize("Test"), 0, &Test, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.3f, MenuStyle::SurfaceElevated))
 		Twitch.PlayTestSound();
+
+	CSaguasLive &Live = GameClient()->m_SaguasLive;
+	const bool HasChannel = Twitch.Channel()[0] != '\0';
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT + ROW_HEIGHT + SLIDER_HEIGHT + NOTE_HEIGHT + ROW_HEIGHT, Localize("Promote your stream"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgLive, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Announce in the public chat"), &g_Config.m_SgLive, HasChannel, Localize("Only while your channel is live."));
+	static CLineInput s_LiveMessageInput;
+	s_LiveMessageInput.SetBuffer(g_Config.m_SgLiveMessage, sizeof(g_Config.m_SgLiveMessage));
+	s_LiveMessageInput.SetEmptyText(Localize("I am live on Twitch!"));
+	const CUIRect MessageRow = SaguasRow(&Card);
+	const CUIRect MessageInput = SaguasFieldRow(Ui(), TextRender(), MessageRow, Localize("Message"), MessageRow.w * 0.65f);
+	Ui()->DoEditBox(&s_LiveMessageInput, &MessageInput, 12.0f, IGraphics::CORNER_ALL);
+	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgLiveInterval, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Repeat every"), &g_Config.m_SgLiveInterval, 10, 60, " min", g_Config.m_SgLive != 0);
+	char aPreview[256];
+	Live.Message(aPreview, sizeof(aPreview));
+	SaguasNote(Ui(), TextRender(), &Card, HasChannel ? aPreview : Localize("Enter your channel above first."));
+	CUIRect LiveState = SaguasRow(&Card), SendNow;
+	LiveState.VSplitRight(108.0f, &LiveState, &SendNow);
+	const char *pLiveState = "";
+	if(g_Config.m_SgLive != 0 && HasChannel)
+		pLiveState = Live.State() == CSaguasLive::EState::LIVE ? Localize("You are live") : (Live.State() == CSaguasLive::EState::OFFLINE ? Localize("Channel offline") : Localize("Checked when you join a server"));
+	Ui()->DoLabel(&LiveState, pLiveState, 11.0f, TEXTALIGN_ML);
+	static CButtonContainer s_SendLiveButton;
+	const bool CanSend = Live.CanSendNow();
+	if(DoButton_Menu(&s_SendLiveButton, Localize("Send now"), 0, &SendNow, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.3f, CanSend ? MenuStyle::Accent : MenuStyle::SurfaceElevated) && CanSend)
+		Live.SendNow();
 	Columns.End();
 }
 
@@ -1358,7 +1367,7 @@ void CMenus::RenderSettingsSaguasCredits(CUIRect &MainView)
 	Info.HSplitTop(24.0f, &Line, &Info);
 	SaguasLabel(Ui(), TextRender(), Line, "Saguadin", 20.0f, TEXTALIGN_ML, MenuStyle::Link);
 	Info.HSplitTop(16.0f, &Line, &Info);
-	SaguasLabel(Ui(), TextRender(), Line, "SAGUAS Client", 10.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
+	SaguasLabel(Ui(), TextRender(), Line, "SAGUAS Client " SAGUAS_VERSION, 10.5f, TEXTALIGN_ML, MenuStyle::TextSecondary);
 	Info.HSplitTop(10.0f, nullptr, &Info);
 	Info.HSplitTop(14.0f, &Line, &Info);
 	SaguasLabel(Ui(), TextRender(), Line, Localize("Your current skin"), 10.0f, TEXTALIGN_ML, MenuStyle::TextMuted);
@@ -1366,6 +1375,11 @@ void CMenus::RenderSettingsSaguasCredits(CUIRect &MainView)
 	SaguasLabel(Ui(), TextRender(), Line, pSkin->GetName(), 12.5f, TEXTALIGN_ML, TextRender()->DefaultTextColor());
 
 	MainView.HSplitTop(CARD_SPACING, nullptr, &MainView);
+	CSaguasColumns Columns(&MainView);
+	CUIRect Update = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Updates"));
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgAutoUpdate, SaguasRow(&Update, TALL_ROW_HEIGHT), Localize("Update the client by itself"), &g_Config.m_SgAutoUpdate, true, Localize("Downloads in the menu, ready on the next start."));
+	Columns.End();
+
 	MainView.HSplitTop(16.0f, &Line, &MainView);
 	SaguasLabel(Ui(), TextRender(), Line, Localize("Thanks for playing with SAGUAS Client."), 10.5f, TEXTALIGN_ML, MenuStyle::TextMuted);
 }

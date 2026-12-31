@@ -2754,6 +2754,8 @@ if(CLIENT)
     components/saguas_inputs.h
     components/saguas_kog.cpp
     components/saguas_kog.h
+    components/saguas_live.cpp
+    components/saguas_live.h
     components/saguas_mapstats.cpp
     components/saguas_mapstats.h
     components/saguas_mapstats_db.cpp
@@ -2769,8 +2771,6 @@ if(CLIENT)
     components/saguas_mqtt.h
     components/saguas_music.cpp
     components/saguas_music.h
-    components/saguas_practice.cpp
-    components/saguas_practice.h
     components/saguas_presence.cpp
     components/saguas_presence.h
     components/saguas_progress.cpp
@@ -2779,6 +2779,8 @@ if(CLIENT)
     components/saguas_screen.h
     components/saguas_twitch.cpp
     components/saguas_twitch.h
+    components/saguas_update.cpp
+    components/saguas_update.h
     components/saguas_voice.cpp
     components/saguas_voice.h
     components/scoreboard.cpp

@@ -3716,131 +3716,11 @@ They show where a shot landed.
 High graphics detail
 == Detalhes gráficos altos
 
-Fast practice - the server does not see this
-== Treino rápido - o servidor não vê isto
-
-Fast practice off
-== Treino rápido desligado
-
-Fast practice on. Nothing here reaches the server.
-== Treino rápido ligado. Nada daqui chega ao servidor.
-
-Connect to a server before using fast practice
-== Entre em um servidor antes de usar o treino rápido
-
-Your tee has to be alive and playing to start fast practice
-== Seu tee precisa estar vivo e jogando para começar o treino rápido
-
-Waiting for the next snapshot; try fast practice again in a moment
-== Esperando o próximo snapshot; tente o treino rápido de novo em um instante
-
-Could not copy your tee; try fast practice again in a moment
-== Não consegui copiar seu tee; tente o treino rápido de novo em um instante
-
-Fast practice stopped: your tee is gone from the local world
-== Treino rápido parado: seu tee sumiu do mundo local
-
-Frozen
-== Congelado
-
-Unfrozen
-== Descongelado
-
-All weapons
-== Todas as armas
-
-Ninja
-== Ninja
-
-No ninja
-== Sem ninja
-
-Jetpack on
-== Jetpack ligado
-
-Jetpack off
-== Jetpack desligado
-
-Endless jump on
-== Pulo infinito ligado
-
-Endless jump off
-== Pulo infinito desligado
-
-Invincible on
-== Invencível ligado
-
-Invincible off
-== Invencível desligado
-
-Solo on
-== Solo ligado
-
-Solo off
-== Solo desligado
-
-Moved to the cursor
-== Movido para o cursor
-
-Practice commands: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc
-== Comandos de treino: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc
-
-Fast practice
-== Treino rápido
-
-Play a local copy of the world without touching your run.
-== Jogue uma cópia local do mundo sem mexer no seu run.
-
-Local world
-== Mundo local
-
-Nothing you do in practice reaches the server, and your tee stays where it was.
-== Nada do que você faz no treino chega ao servidor, e seu tee fica onde estava.
-
-Bring the other tees along
-== Trazer os outros tees junto
-
-They stand where they were and you can hook and hammer them.
-== Eles ficam parados onde estavam e você pode dar gancho e martelo neles.
-
-Practice is on
-== O treino está ligado
-
-Practice is off
-== O treino está desligado
-
-How to use
-== Como usar
-
-Console (F1): sg_practice turns it on and off.
-== Console (F1): sg_practice liga e desliga.
-
-For a key: bind f9 "sg_practice"
-== Para uma tecla: bind f9 "sg_practice"
-
-In the chat, /practice lists the training commands.
-== No chat, /practice lista os comandos de treino.
-
-Local world rebuilt from the server
-== Mundo local refeito a partir do servidor
-
-Practice commands: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc /rebuild
-== Comandos de treino: /freeze /unfreeze /hammer /gun /shotgun /grenade /laser /weapons /ninja /jetpack /infjump /invincible /solo /tc /rebuild
-
-Fast practice on with %d tees in the local world
-== Treino rápido ligado com %d tees no mundo local
-
-Local world rebuilt with %d tees
-== Mundo local refeito com %d tees
-
 Gores
 == Gores
 
-Back to your weapon after hammering
-== Voltar para a arma depois do martelo
-
-The hammer becomes a tap: the weapon comes back as soon as the hit lands.
-== O martelo vira um toque: a arma volta assim que a martelada acontece.
+Hit with the hammer while holding the gun
+== Bater com o martelo segurando a pistola
 
 Votes
 == Votações
@@ -3974,8 +3854,8 @@ Time to slide
 More is smoother, less is more exact.
 == Mais alto é mais suave, mais baixo é mais exato.
 
-The weapon comes back as soon as the hit lands.
-== A arma volta assim que o golpe acerta.
+Clicking hits with the hammer. The hook brings the gun back.
+== O clique bate com o martelo. O gancho volta para a pistola.
 
 Music player
 == Player de música
@@ -4018,3 +3898,54 @@ Show SAGUAS messages in the chat
 
 News of the client. Only you see them, not the server.
 == Novidades do client. Só você vê, o servidor não.
+
+Downloading SAGUAS %s
+== Baixando SAGUAS %s
+
+SAGUAS %s is ready
+== SAGUAS %s está pronto
+
+Could not install SAGUAS %s
+== Não consegui instalar o SAGUAS %s
+
+Updates
+== Atualizações
+
+Update the client by itself
+== Atualizar o client sozinho
+
+Downloads in the menu, ready on the next start.
+== Baixa no menu e fica pronto na próxima abertura.
+
+Promote your stream
+== Divulgar sua live
+
+Announce in the public chat
+== Avisar no chat geral
+
+Only while your channel is live.
+== Só enquanto o seu canal está ao vivo.
+
+I am live on Twitch!
+== Estou ao vivo na Twitch!
+
+Repeat every
+== Repetir a cada
+
+Enter your channel above first.
+== Coloque o seu canal acima primeiro.
+
+You are live
+== Você está ao vivo
+
+Channel offline
+== Canal offline
+
+Checked when you join a server
+== Verifica quando você entra num servidor
+
+Send now
+== Enviar agora
+
+Message
+== Mensagem

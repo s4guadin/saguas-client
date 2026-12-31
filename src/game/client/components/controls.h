@@ -36,9 +36,6 @@ public:
 
 	int64_t m_LastSendTime;
 	CNetObj_PlayerInput m_aInputData[NUM_DUMMIES];
-	// saguas: gores mode. The weapon to go back to, and the hit already seen.
-	int m_aGoresWeapon[NUM_DUMMIES] = {-1, -1};
-	int m_aGoresAttackTick[NUM_DUMMIES] = {-1, -1};
 	CNetObj_PlayerInput m_aLastData[NUM_DUMMIES];
 	CNetObj_PlayerInput m_aFastInput[NUM_DUMMIES];
 	int m_aInputDirectionLeft[NUM_DUMMIES];
@@ -67,6 +64,26 @@ private:
 	static void ConKeyInputNextPrevWeapon(IConsole::IResult *pResult, void *pUserData);
 	static void ConTpToCursor(IConsole::IResult *pResult, void *pUserData);
 	static void ConTpDummyToCursor(IConsole::IResult *pResult, void *pUserData);
+
+	// saguas: gores mode. Firing with the gun hits with the hammer, the hook
+	// brings the gun back.
+	struct SGores
+	{
+		int m_Weapon = -1; // weapon of the last switch made here
+		int m_SwitchTick = 0;
+		int m_Next = 0; // counters after that switch, to notice a manual change
+		int m_Prev = 0;
+		bool m_FromGun = false; // on the hammer because of this mode
+		int m_FireTick = 0; // last click with the hammer
+		bool m_Back = false; // hooked, the gun comes back once the hammer is ready
+	};
+	SGores m_aGores[NUM_DUMMIES];
+	int GoresWeapon(int Dummy);
+	void GoresSwitch(int Dummy, int Weapon);
+	void GoresOnFire(int Dummy);
+	void GoresOnHook(int Dummy);
+	void GoresOnSnapInput(int Dummy);
+
 	vec2 CursorWorldPos() const;
 	void SendPracticeTeleportToCursor(int Conn);
 };

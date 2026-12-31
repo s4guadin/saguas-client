@@ -10,17 +10,19 @@
 
 namespace MenuStyle
 {
-	// Brazil palette: green #009C3B for what is on, yellow #FFDF00 for marks, white text, on a calm dark blue.
-	inline const ColorRGBA Panel(0.015f, 0.05f, 0.09f, 0.92f);
-	inline const ColorRGBA Surface(0.03f, 0.085f, 0.14f, 0.95f);
-	inline const ColorRGBA SurfaceElevated(0.08f, 0.165f, 0.25f, 0.96f);
-	inline const ColorRGBA Border(0.14f, 0.25f, 0.35f, 0.60f);
-	inline const ColorRGBA Accent(0.0f, 0.612f, 0.231f, 0.95f);
-	inline const ColorRGBA TabInactive(0.06f, 0.13f, 0.20f, 0.90f);
-	inline const ColorRGBA TabHover(0.10f, 0.21f, 0.31f, 0.95f);
+	// Dark petrol palette: petrol #0B4F4A for what is on, yellow #FFDF00 for marks, light text, on almost black.
+	inline const ColorRGBA Panel(0.027f, 0.051f, 0.078f, 0.92f);
+	inline const ColorRGBA Surface(0.039f, 0.078f, 0.106f, 0.95f);
+	inline const ColorRGBA SurfaceElevated(0.078f, 0.165f, 0.188f, 0.96f);
+	inline const ColorRGBA Border(0.137f, 0.267f, 0.290f, 0.60f);
+	inline const ColorRGBA Accent(0.043f, 0.310f, 0.290f, 0.97f);
+	// For switches, bars and thin borders, where the accent would be too dark to see.
+	inline const ColorRGBA AccentBright(0.110f, 0.604f, 0.561f, 1.00f);
+	inline const ColorRGBA TabInactive(0.090f, 0.176f, 0.200f, 0.95f);
+	inline const ColorRGBA TabHover(0.067f, 0.220f, 0.227f, 0.95f);
 	inline const ColorRGBA RowAlt(1.0f, 1.0f, 1.0f, 0.035f);
-	inline const ColorRGBA TextSecondary(0.82f, 0.89f, 0.98f, 1.0f);
-	inline const ColorRGBA TextMuted(0.55f, 0.66f, 0.84f, 1.0f);
+	inline const ColorRGBA TextSecondary(0.827f, 0.894f, 0.882f, 1.00f);
+	inline const ColorRGBA TextMuted(0.660f, 0.780f, 0.768f, 1.00f);
 	inline const ColorRGBA Success(0.20f, 0.80f, 0.38f, 1.0f);
 	inline const ColorRGBA Warning(1.0f, 0.875f, 0.0f, 1.0f);
 	inline const ColorRGBA Danger(0.95f, 0.30f, 0.30f, 1.0f);
