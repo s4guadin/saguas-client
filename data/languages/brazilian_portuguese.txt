@@ -3803,6 +3803,12 @@ Pauses AntiPing while you cannot move.
 Input prediction. Higher values feel more responsive.
 == Previsão de input. Valores mais altos respondem mais rápido.
 
+Use the monitor's resolution
+== Usar a resolução do monitor
+
+Resolution and Hz of the monitor. Makes Alt+Tab faster.
+== Resolução e Hz do monitor. Deixa o Alt+Tab mais rápido.
+
 Screen ratio and performance. HUD and menus stay normal.
 == Proporção e desempenho. HUD e menus ficam normais.
 

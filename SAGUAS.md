@@ -13,7 +13,7 @@ As opções ficam em **Configurações → Saguas**, divididas em quatro categor
 ## Aparência
 
 - **HUD:** progresso do mapa em porcentagem e nomes de quem está te observando.
-- **Tela:** proporção de 50% a 200%, com predefinições 5:4, 4:3, 16:10, 16:9 e 21:9 (calculadas para monitor 16:9), e modo desempenho sem partículas e efeitos.
+- **Tela:** proporção de 50% a 200%, com predefinições 5:4, 4:3, 16:10, 16:9 e 21:9 (calculadas para monitor 16:9), opção (desligada de fábrica) de tela cheia sempre na resolução e nos Hz do monitor para um Alt+Tab mais rápido, e modo desempenho sem partículas e efeitos.
 - **Foco:** esconde HUD, chat, placar, efeitos e outros elementos com uma tecla.
 - **Selo:** selo do client no placar e no nome dos jogadores.
 

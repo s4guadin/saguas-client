@@ -2098,8 +2098,10 @@ int CGraphics_Threaded::IssueInit()
 	// The flags have to be kept consistent with flags set in the CGraphicsBackend_SDL_GL::SetWindowParams function!
 
 	bool IsPurelyWindowed = g_Config.m_GfxFullscreen == 0;
-	bool IsExclusiveFullscreen = g_Config.m_GfxFullscreen == 1;
-	bool IsDesktopFullscreen = g_Config.m_GfxFullscreen == 2;
+	// Saguas: never change the mode of the monitor, that makes Alt+Tab slow
+	bool IsNativeFullscreen = g_Config.m_GfxFullscreen == 1 && g_Config.m_SgFullscreenNative;
+	bool IsExclusiveFullscreen = g_Config.m_GfxFullscreen == 1 && !IsNativeFullscreen;
+	bool IsDesktopFullscreen = g_Config.m_GfxFullscreen == 2 || IsNativeFullscreen;
 #ifndef CONF_FAMILY_WINDOWS
 	//  Windowed fullscreen is only available on Windows, use desktop fullscreen on other platforms
 	IsDesktopFullscreen |= g_Config.m_GfxFullscreen == 3;

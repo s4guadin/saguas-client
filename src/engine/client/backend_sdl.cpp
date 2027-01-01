@@ -1128,6 +1128,14 @@ int CGraphicsBackend_SDL_GL::Init(const char *pName, int *pScreen, int *pWidth, 
 		*pRefreshRate = DisplayMode.refresh_rate;
 	}
 
+	// Saguas: fullscreen with the mode of the monitor
+	if(g_Config.m_GfxFullscreen == 1 && g_Config.m_SgFullscreenNative)
+	{
+		*pWidth = *pDesktopWidth;
+		*pHeight = *pDesktopHeight;
+		*pRefreshRate = DisplayMode.refresh_rate;
+	}
+
 	// if in fullscreen and refresh rate wasn't set yet, just use the one from the found list
 	if(*pRefreshRate == 0 && SupportedResolution)
 	{
@@ -1443,12 +1451,13 @@ void CGraphicsBackend_SDL_GL::SetWindowParams(int FullscreenMode, bool IsBorderl
 
 	if(FullscreenMode > 0)
 	{
-		bool IsDesktopFullscreen = FullscreenMode == 2;
+		const bool IsNativeFullscreen = FullscreenMode == 1 && g_Config.m_SgFullscreenNative;
+		bool IsDesktopFullscreen = FullscreenMode == 2 || IsNativeFullscreen;
 #ifndef CONF_FAMILY_WINDOWS
 		//  Windowed fullscreen is only available on Windows, use desktop fullscreen on other platforms
 		IsDesktopFullscreen |= FullscreenMode == 3;
 #endif
-		if(FullscreenMode == 1)
+		if(FullscreenMode == 1 && !IsNativeFullscreen)
 		{
 #if defined(CONF_PLATFORM_MACOS) || defined(CONF_PLATFORM_HAIKU)
 			// Todo SDL: remove this when fixed (game freezes when losing focus in fullscreen)

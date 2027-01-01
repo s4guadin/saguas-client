@@ -662,6 +662,17 @@ void CMenus::RenderSettingsSaguasScreen(CUIRect &MainView)
 	Card.HSplitTop(6.0f, nullptr, &Card);
 	SaguasSliderRow(Ui(), TextRender(), &g_Config.m_SgScreenRatio, SaguasRow(&Card, SLIDER_HEIGHT), Localize("Horizontal scale"), &g_Config.m_SgScreenRatio, 50, 200, "%", g_Config.m_SgScreenRatioMode != 0);
 
+	Card = SaguasCard(Ui(), TextRender(), Columns.Left(), TALL_ROW_HEIGHT, Localize("Fullscreen"));
+	const int OldFullscreenNative = g_Config.m_SgFullscreenNative;
+	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgFullscreenNative, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Use the monitor's resolution"), &g_Config.m_SgFullscreenNative, true, Localize("Resolution and Hz of the monitor. Makes Alt+Tab faster."));
+	if(OldFullscreenNative != g_Config.m_SgFullscreenNative && g_Config.m_GfxFullscreen == 1)
+	{
+		// Leave fullscreen for a moment, switching directly between both kinds is unreliable on Windows
+		const bool Borderless = g_Config.m_GfxBorderless != 0;
+		Graphics()->SetWindowParams(3, false);
+		Graphics()->SetWindowParams(1, Borderless);
+	}
+
 	const bool Performance = g_Config.m_SgPerformance != 0;
 	Card = SaguasCard(Ui(), TextRender(), Columns.Right(), TALL_ROW_HEIGHT + ROW_HEIGHT + (Performance ? TALL_ROW_HEIGHT : 0.0f), Localize("Performance"));
 	SaguasToggleRow(Ui(), TextRender(), &g_Config.m_SgPerformance, SaguasRow(&Card, TALL_ROW_HEIGHT), Localize("Turn off particles and effects"), &g_Config.m_SgPerformance, true, Localize("Smoke, blood, sparks, skid marks and damage numbers."));

@@ -114,6 +114,7 @@ MACRO_CONFIG_STR(SgTranslateOutTarget, sg_translate_out_target, 8, "en", CFGFLAG
 MACRO_CONFIG_INT(SgSpectatorNames, sg_spectator_names, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show who is watching you below the spectator count")
 MACRO_CONFIG_INT(SgScreenRatioMode, sg_screen_ratio_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch the game screen to a custom aspect ratio")
 MACRO_CONFIG_INT(SgScreenRatio, sg_screen_ratio, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Screen aspect ratio scale in percent (100 = native)")
+MACRO_CONFIG_INT(SgFullscreenNative, sg_fullscreen_native, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Always use the resolution and refresh rate of the monitor in fullscreen, for a faster Alt+Tab (changing in the console requires restart)")
 MACRO_CONFIG_INT(SgSettingsTab, sg_settings_tab, 0, 0, 16, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Selected Saguas settings tab (0 = input, 1 = badge, 2 = Twitch, 3 = KoG, 4 = screen, 5 = alerts, 6 = focus, 7 = voice, 8 = credits, 9 = achievements, 10 = translation, 12 = antiping, 13 = gores, 14 = HUD, 15 = music, 16 = maps)")
 MACRO_CONFIG_INT(SgMapStats, sg_mapstats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Record map statistics, personal records and show the completion screen")
 MACRO_CONFIG_INT(SgPresence, sg_presence, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Saguas users per server in the server browser and announce this client on the presence relay")
